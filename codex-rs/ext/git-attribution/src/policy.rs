@@ -57,6 +57,13 @@ pub(super) async fn resolve_attribution_policy(
     http_client_factory: &HttpClientFactory,
     runtime_auth: Option<&(Arc<RuntimeAuthManager>, RuntimeAuthMode)>,
 ) -> Result<Option<GitAttributionPolicy>, tokio::time::error::Elapsed> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::AccountPreferences) {
+        return Ok(Some(GitAttributionPolicy {
+            auth_generation: auth_generation(auth_manager),
+            enabled: false,
+        }));
+    }
+
     timeout(POLICY_RESOLUTION_TIMEOUT, async {
         let mut recovery_generation = auth_generation(auth_manager);
         let mut auth_recovery = auth_manager.unauthorized_recovery();

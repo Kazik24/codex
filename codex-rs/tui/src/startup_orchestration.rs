@@ -569,6 +569,9 @@ pub(super) async fn run_main_inner(
         None
     };
     let auto_start_daemon = cfg!(any(unix, windows))
+        && codex_http_client::SyncCategory::ALL
+            .iter()
+            .all(|category| codex_http_client::sync_allowed(*category))
         && (cli.agents_overview || config.features.enabled(Feature::DaemonAutoStart))
         && implicit_connection
         && !cli.no_daemon

@@ -4985,6 +4985,92 @@
         }
       ]
     },
+    "SyncConfig": {
+      "additionalProperties": false,
+      "description": "These controls are device/process scoped, never supplied by a remote config layer.",
+      "properties": {
+        "account_preferences": {
+          "type": "boolean"
+        },
+        "announcements": {
+          "type": "boolean"
+        },
+        "apps_tool_catalog": {
+          "type": "boolean"
+        },
+        "cloud_plugins": {
+          "type": "boolean"
+        },
+        "cloud_skills": {
+          "type": "boolean"
+        },
+        "connector_directory": {
+          "type": "boolean"
+        },
+        "connector_metadata": {
+          "type": "boolean"
+        },
+        "curated_plugins": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "executor_plugins": {
+          "type": "boolean"
+        },
+        "feature_evaluations": {
+          "type": "boolean"
+        },
+        "force_disable": {
+          "default": false,
+          "type": "boolean"
+        },
+        "installed_plugin_bundles": {
+          "type": "boolean"
+        },
+        "installed_plugin_metadata": {
+          "type": "boolean"
+        },
+        "managed_configuration": {
+          "type": "boolean"
+        },
+        "marketplace_updates": {
+          "type": "boolean"
+        },
+        "mcp_tool_catalog": {
+          "type": "boolean"
+        },
+        "model_catalog": {
+          "type": "boolean"
+        },
+        "pet_assets": {
+          "type": "boolean"
+        },
+        "plugin_directory": {
+          "type": "boolean"
+        },
+        "plugin_recommendations": {
+          "type": "boolean"
+        },
+        "release_checks": {
+          "type": "boolean"
+        },
+        "snapshot": {
+          "default": "resources/frozen/2026-12-17",
+          "type": "string"
+        },
+        "software_updates": {
+          "type": "boolean"
+        },
+        "workspace_routing": {
+          "description": "Defaults to true independently of `enabled`; explicit settings and `force_disable` still apply.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "ThreadStoreToml": {
       "oneOf": [
         {
@@ -8986,6 +9072,14 @@
     "suppress_unstable_features_warning": {
       "description": "Suppress warnings about unstable (under development) features.",
       "type": "boolean"
+    },
+    "sync": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/SyncConfig"
+        }
+      ],
+      "description": "Device-scoped controls for remote content synchronization and frozen fallback."
     },
     "thread_unload_delay_secs": {
       "description": "Seconds a thread must have no subscribers and no activity before app-server unloads it. Defaults to 60 (1 minute); zero unloads immediately. Resolved when each thread is loaded; request config overrides apply per thread.",

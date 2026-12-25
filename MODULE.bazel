@@ -1084,3 +1084,16 @@ rbe_platform_repository = use_repo_rule("//:rbe.bzl", "rbe_platform_repository")
 rbe_platform_repository(
     name = "rbe_platform",
 )
+
+# Frozen payloads are owned by the parent checkout, alongside this fork.
+frozen_resources_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
+frozen_resources_repository(
+    name = "frozen_resources",
+    path = "../resources",
+    build_file_content = """filegroup(
+    name = "snapshot",
+    srcs = glob(["frozen/2026-12-17/**"]),
+    visibility = ["//visibility:public"],
+)
+""",
+)

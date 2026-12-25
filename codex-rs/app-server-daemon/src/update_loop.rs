@@ -338,6 +338,12 @@ async fn update_once(
     terminate: &mut Signal,
     trigger: UpdateTrigger<'_>,
 ) -> Result<(UpdateLoopControl, Option<RestartIfRunningOutcome>)> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::SoftwareUpdates) {
+        if trigger == UpdateTrigger::Scheduled {
+            return Ok((UpdateLoopControl::Stop, None));
+        }
+        anyhow::bail!("software updates disabled by [sync]");
+    }
     if trigger == UpdateTrigger::Scheduled
         && !UpdaterSettings::load(&daemon.settings_file)
             .await?
@@ -747,6 +753,9 @@ async fn cancel_installer(child: &mut tokio::process::Child, package_root: &Path
 }
 
 async fn fetch_installer_script(http: &impl InstallerHttp) -> Result<Vec<u8>> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::SoftwareUpdates) {
+        anyhow::bail!("software updates disabled by [sync]");
+    }
     match http.get(INSTALL_URL).await? {
         InstallerResponse::Success(body) => Ok(body),
         InstallerResponse::Unsuccessful { status } => {

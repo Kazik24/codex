@@ -303,6 +303,11 @@ pub(crate) async fn download_remote_plugin_bundle(
     config: &RemotePluginServiceConfig,
     bundle: &ValidatedRemotePluginBundle,
 ) -> Result<Vec<u8>, RemotePluginBundleInstallError> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles) {
+        return Err(RemotePluginBundleInstallError::InvalidBundle(
+            "plugin bundle sync disabled by [sync]".into(),
+        ));
+    }
     download_remote_plugin_bundle_with_limit(
         config,
         &bundle.bundle_download_url,

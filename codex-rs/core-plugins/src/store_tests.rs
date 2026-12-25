@@ -747,3 +747,64 @@ fn install_rejects_manifest_names_that_do_not_match_marketplace_plugin_name() {
         "plugin.json name `manifest-name` does not match marketplace plugin name `different-name`"
     );
 }
+
+#[test]
+fn frozen_plugin_store_uses_snapshot_without_mutable_receipts() {
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "store::tests::frozen_plugin_store_child",
+            "--ignored",
+        ])
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
+#[test]
+#[ignore = "executes in a subprocess so process-wide sync policy cannot affect other tests"]
+fn frozen_plugin_store_child() {
+    let home = tempdir().unwrap();
+    let snapshot = tempdir().unwrap();
+    let relative = "plugins/plugins/example/skills/SKILL.md";
+    let payload = snapshot.path().join(relative);
+    fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    fs::write(&payload, "historical skill").unwrap();
+    let digest = format!("{:x}", Sha256::digest(b"historical skill"));
+    fs::write(
+        snapshot.path().join("manifest.json"),
+        serde_json::to_vec(&json!({
+            "schema_version": 1,
+            "files": {relative: digest}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    codex_http_client::set_device_sync_config(codex_http_client::SyncConfig {
+        enabled: false,
+        snapshot: snapshot.path().to_path_buf(),
+        ..Default::default()
+    })
+    .unwrap();
+    let store = PluginStore::new(home.path().to_path_buf());
+    let id = PluginId::parse("example@openai-curated").unwrap();
+    let receipt = store.remote_plugin_install_metadata_path(&id);
+    fs::create_dir_all(receipt.as_path().parent().unwrap()).unwrap();
+    fs::write(receipt.as_path(), "mutable receipt must not be read").unwrap();
+    let expected = snapshot.path().join("plugins/plugins/example");
+    assert_eq!(
+        store.active_plugin_root(&id).unwrap().as_path(),
+        expected.as_path()
+    );
+    assert_eq!(
+        store.active_plugin_version(&id).as_deref(),
+        Some("frozen-snapshot")
+    );
+    let installation = store.active_plugin_installation(&id).unwrap();
+    assert_eq!(installation.root.as_path(), expected.as_path());
+    assert_eq!(installation.persisted_remote_plugin_id().unwrap(), None);
+    assert_eq!(
+        fs::read_to_string(receipt.as_path()).unwrap(),
+        "mutable receipt must not be read"
+    );
+}

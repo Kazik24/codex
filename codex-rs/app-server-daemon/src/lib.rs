@@ -1016,7 +1016,9 @@ impl Daemon {
 
     async fn ensure_managed_updater(&self, settings: &DaemonSettings) -> Result<bool> {
         let updater = backend::pid_update_loop_backend(self.backend_paths(settings));
-        if !settings.auto_update_enabled {
+        if !settings.auto_update_enabled
+            || !codex_http_client::sync_allowed(codex_http_client::SyncCategory::SoftwareUpdates)
+        {
             updater.stop().await?;
             return Ok(false);
         }

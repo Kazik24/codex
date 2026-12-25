@@ -6,5 +6,6 @@ codex_rust_crate(
         "models.json",
         "prompt.md",
     ],
+    test_data_extra = ["@frozen_resources//:snapshot"],
     crate_name = "codex_models_manager",
 )

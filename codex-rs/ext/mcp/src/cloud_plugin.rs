@@ -36,6 +36,9 @@ impl PluginContributor {
         reason = "cloud discovery must remain serialized through fetching and catalog publication"
     )]
     async fn refresh_cloud_catalog(&self, input: CatalogRefreshInput<'_>) -> bool {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudPlugins) {
+            return false;
+        }
         let Some(provider) = &self.providers.cloud else {
             return false;
         };

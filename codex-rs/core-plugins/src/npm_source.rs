@@ -34,6 +34,10 @@ fn materialize_npm_plugin_source_with_command(
     registry: Option<&str>,
     npm_command: &OsStr,
 ) -> Result<(AbsolutePathBuf, TempDir), String> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles) {
+        return Err("plugin acquisition disabled by [sync]".to_owned());
+    }
+
     let staging_root = codex_home.join(NPM_PLUGIN_SOURCE_STAGING_DIR);
     fs::create_dir_all(&staging_root).map_err(|err| {
         format!(

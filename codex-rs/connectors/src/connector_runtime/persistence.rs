@@ -56,6 +56,10 @@ fn cache_path_in(identity: &ConnectorRuntimeIdentity, cache_dir: &str) -> PathBu
 pub(crate) fn load_cached_connector_runtime_for_identity<T: ConnectorRuntimePayload>(
     identity: &ConnectorRuntimeIdentity,
 ) -> Option<ConnectorRuntimeSnapshot<T>> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::AppsToolCatalog) {
+        return None;
+    }
+
     let cache_path = tools_cache_path(identity);
     let (bytes, modified_at) = read_bounded_cache_file(&cache_path).ok()?;
     let cache: CodexAppsToolsDiskCache<T> = serde_json::from_slice(&bytes).ok()?;
@@ -93,6 +97,10 @@ where
 pub(crate) fn load_cached_codex_apps_server_info<T: ConnectorRuntimePayload>(
     cache_context: &ConnectorRuntimeContext<T>,
 ) -> Option<McpServerInfo> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::AppsToolCatalog) {
+        return None;
+    }
+
     let (bytes, _) = read_bounded_cache_file(&cache_context.server_info_cache_path()).ok()?;
     let cache: CodexAppsServerInfoDiskCache = serde_json::from_slice(&bytes).ok()?;
     (cache.schema_version == CODEX_APPS_SERVER_INFO_CACHE_SCHEMA_VERSION)
@@ -119,6 +127,10 @@ pub(crate) fn persist_codex_apps_cache<T>(
 ) where
     T: ConnectorRuntimePayload,
 {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::AppsToolCatalog) {
+        return;
+    }
+
     let cache_write_start = Instant::now();
     let tools_result = write_cached_connector_runtime(cache_context, snapshot);
     if let Err(err) = &tools_result {

@@ -93,6 +93,7 @@ impl ReqwestTransport {
         *request.request.timeout_mut() = timeout;
         *request.request.body_mut() = prepared.body.map(Into::into);
 
+        crate::sync_policy::check_sync_request(&request.request).map_err(Self::map_error)?;
         match &self.client {
             TransportClient::Fixed(client) => match &client.backend {
                 HttpClientBackend::Routed(pool) => pool

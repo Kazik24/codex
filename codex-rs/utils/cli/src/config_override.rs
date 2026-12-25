@@ -139,6 +139,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn parses_sync_defaults_exceptions_and_kill_switch() {
+        let overrides = CliConfigOverrides {
+            raw_overrides: vec![
+                "sync.enabled=false".into(),
+                "sync.model_catalog=true".into(),
+                "sync.force_disable=true".into(),
+            ],
+        };
+        let parsed = overrides.parse_overrides().unwrap();
+        assert_eq!(
+            parsed,
+            vec![
+                ("sync.enabled".to_owned(), Value::Boolean(false)),
+                ("sync.model_catalog".to_owned(), Value::Boolean(true)),
+                ("sync.force_disable".to_owned(), Value::Boolean(true)),
+            ]
+        );
+    }
+
+    #[test]
     fn parses_basic_scalar() {
         let v = parse_toml_value("42").expect("parse");
         assert_eq!(v.as_integer(), Some(42));

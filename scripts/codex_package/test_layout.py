@@ -253,6 +253,13 @@ int main(void) {
             )
 
             self.assertTrue((package_dir / "bin" / "codex-code-mode-host").is_file())
+            frozen = package_dir / "codex-resources/frozen/2026-12-17"
+            manifest = json.loads((frozen / "manifest.json").read_text())
+            self.assertEqual(manifest["baseline_date"], "2026-12-17")
+            self.assertEqual(
+                hashlib.sha256((frozen / "models.json").read_bytes()).hexdigest(),
+                manifest["files"]["models.json"],
+            )
 
 
 def touch_executable(path: Path) -> Path:
