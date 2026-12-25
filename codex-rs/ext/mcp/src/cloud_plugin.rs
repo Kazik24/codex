@@ -89,6 +89,11 @@ impl PluginContributor {
         query: PluginListQuery,
         prewarm: Option<CloudPluginPrewarm>,
     ) -> Result<bool, CloudPluginRefreshError> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudPlugins) {
+            tracing::warn!("Cloud plugin sync disabled; historical account catalog unavailable");
+            return Ok(false);
+        }
+
         let Some(provider) = &self.providers.cloud else {
             return Ok(false);
         };
@@ -235,6 +240,9 @@ impl TurnLifecycleContributor for PluginContributor {
 
     fn on_turn_start<'a>(&'a self, input: TurnStartInput<'a>) -> ExtensionFuture<'a, ()> {
         Box::pin(async move {
+            if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudPlugins) {
+                return;
+            }
             let Some(provider) = &self.providers.cloud else {
                 return;
             };

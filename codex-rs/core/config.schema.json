@@ -369,7 +369,7 @@
           "type": "boolean"
         },
         "model_async_compact_threshold_percent": {
-          "description": "Percentage of the model's full context window that starts background compaction. Defaults to 65; valid values are 1–100, including when disabled.",
+          "description": "Percentage of the model's full context window that starts background compaction. Defaults to 65; valid values are 1\u2013100, including when disabled.",
           "format": "uint8",
           "maximum": 100.0,
           "minimum": 1.0,
@@ -5684,6 +5684,157 @@
       ],
       "description": "An explicit default overrides an MCP provider from a lower configuration layer."
     },
+    "SyncConfig": {
+      "additionalProperties": false,
+      "description": "These controls are device/process scoped, never supplied by a remote config layer.",
+      "properties": {
+        "account_preferences": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "announcements": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "apps_tool_catalog": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "cloud_plugins": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "cloud_skills": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "connector_directory": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "connector_metadata": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "curated_plugins": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "executor_plugins": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "feature_evaluations": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "force_disable": {
+          "default": false,
+          "type": "boolean"
+        },
+        "installed_plugin_bundles": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "installed_plugin_metadata": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "managed_configuration": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "marketplace_updates": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "mcp_tool_catalog": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "model_catalog": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "pet_assets": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "plugin_directory": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "plugin_recommendations": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "release_checks": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "snapshot": {
+          "default": "resources/frozen/2026-12-17",
+          "type": "string"
+        },
+        "software_updates": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "workspace_routing": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "ThreadStoreToml": {
       "oneOf": [
         {
@@ -9807,7 +9958,7 @@
       "description": "Optional path to a file containing model instructions that will override the built-in instructions for the selected model. Users are STRONGLY DISCOURAGED from using this field, as deviating from the instructions sanctioned by Codex will likely degrade model performance."
     },
     "model_post_turn_compact_threshold_percent": {
-      "description": "Percentage of the usable context window that triggers compaction after a final response. Existing auto-compaction limits still apply. Omitted or zero disables turn-end compaction; valid values are 0–100.",
+      "description": "Percentage of the usable context window that triggers compaction after a final response. Existing auto-compaction limits still apply. Omitted or zero disables turn-end compaction; valid values are 0\u2013100.",
       "format": "uint8",
       "maximum": 100.0,
       "minimum": 0.0,
@@ -10044,6 +10195,14 @@
     "suppress_unstable_features_warning": {
       "description": "Suppress warnings about unstable (under development) features.",
       "type": "boolean"
+    },
+    "sync": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/SyncConfig"
+        }
+      ],
+      "description": "Device-scoped controls for remote content synchronization and frozen fallback."
     },
     "thread_unload_delay_secs": {
       "description": "Seconds app-server waits to unload an idle thread after its last subscriber leaves. Automatic progress subscriptions alone do not keep a reloadable child loaded once its owner leaves. The delay restarts when the last observer leaves. Unloading releases the thread's MCP connections. State held only by an MCP server can be lost when its last connection closes. Defaults to 60 seconds. Zero unloads immediately. Resolved per thread at load time.",

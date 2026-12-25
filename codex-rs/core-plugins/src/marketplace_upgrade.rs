@@ -252,6 +252,10 @@ fn upgrade_configured_git_marketplace(
     normalized_source: Option<&MarketplaceSource>,
     mode: PluginGitMode,
 ) -> Result<Option<AbsolutePathBuf>, String> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::MarketplaceUpdates) {
+        return Err("marketplace updates disabled by [sync]".into());
+    }
+
     validate_plugin_segment(&marketplace.name, "marketplace name")?;
     let (resolved_source, ref_name) = match normalized_source {
         Some(MarketplaceSource::Git { url, ref_name }) => (url.as_str(), ref_name.as_deref()),

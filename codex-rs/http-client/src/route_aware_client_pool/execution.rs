@@ -65,6 +65,7 @@ impl RouteAwareClientPool {
         Fut: Future<Output = io::Result<OutboundProxyRoute>>,
     {
         let request = request.into();
+        crate::sync_policy::check_sync_request(&request.request)?;
         let permit = self
             .http_client_factory
             .network_policy()
@@ -95,6 +96,7 @@ impl RouteAwareClientPool {
         let mut redirects = 0;
         let mut previous_route = None;
         loop {
+            crate::sync_policy::check_sync_request(&request)?;
             let current_url = request.url().clone();
             let permit = self
                 .http_client_factory

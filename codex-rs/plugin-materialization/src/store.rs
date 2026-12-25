@@ -65,6 +65,9 @@ pub struct ActivePluginInstallation {
 
 impl ActivePluginInstallation {
     pub fn persisted_remote_plugin_id(&self) -> Result<Option<String>, PluginStoreError> {
+        if self.version == "frozen-snapshot" {
+            return Ok(None);
+        }
         read_remote_plugin_id(self.remote_plugin_install_metadata_path.as_path())
     }
 }
@@ -154,18 +157,53 @@ impl PluginStore {
     }
 
     pub fn active_plugin_version(&self, plugin_id: &PluginId) -> Option<String> {
+        if use_frozen_plugin(plugin_id) {
+            return self
+                .active_plugin_installation(plugin_id)
+                .map(|installation| installation.version);
+        }
+
         active_plugin_version(&self.plugin_base_root(plugin_id))
     }
 
     pub fn active_plugin_root(&self, plugin_id: &PluginId) -> Option<AbsolutePathBuf> {
-        self.active_plugin_version(plugin_id)
-            .map(|plugin_version| self.plugin_root(plugin_id, &plugin_version))
+        self.active_plugin_installation(plugin_id)
+            .map(|installation| installation.root)
     }
 
     pub fn active_plugin_installation(
         &self,
         plugin_id: &PluginId,
     ) -> Option<ActivePluginInstallation> {
+        if use_frozen_plugin(plugin_id) {
+            let relative = if matches!(
+                plugin_id.marketplace_name.as_str(),
+                "openai-curated"
+                    | "openai-curated-remote"
+                    | "openai-api-curated"
+                    | "openai-bundled"
+            ) {
+                format!("plugins/plugins/{}", plugin_id.plugin_name)
+            } else {
+                format!(
+                    "marketplaces/{}/plugins/{}",
+                    plugin_id.marketplace_name, plugin_id.plugin_name
+                )
+            };
+            let root = codex_http_client::sync_config()
+                .frozen_path(&relative)
+                .inspect_err(|error| tracing::warn!(%error, "frozen plugin unavailable"))
+                .ok()?;
+            return Some(ActivePluginInstallation {
+                plugin_id: plugin_id.clone(),
+                version: "frozen-snapshot".to_owned(),
+                root: AbsolutePathBuf::from_absolute_path(root).ok()?,
+                // No account installation receipt belongs to a public historical snapshot.
+                remote_plugin_install_metadata_path: self
+                    .remote_plugin_install_metadata_path(plugin_id),
+            });
+        }
+
         let version = self.active_plugin_version(plugin_id)?;
         Some(ActivePluginInstallation {
             plugin_id: plugin_id.clone(),
@@ -1024,3 +1062,13 @@ impl PluginStoreEntryState {
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod tests;
+
+fn use_frozen_plugin(id: &PluginId) -> bool {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles) {
+        return true;
+    }
+    matches!(
+        id.marketplace_name.as_str(),
+        "openai-curated" | "openai-api-curated"
+    ) && !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CuratedPlugins)
+}

@@ -197,6 +197,9 @@ impl RequestBuilder {
     }
 
     pub async fn send(self) -> Result<HttpResponse, HttpError> {
+        if let Ok(request) = &self.request {
+            crate::sync_policy::check_sync_request(&request.request)?;
+        }
         match self.backend {
             HttpClientBackend::Routed(pool) => pool.send(self.request?).await,
             HttpClientBackend::Direct(client) => {

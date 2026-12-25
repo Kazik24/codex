@@ -98,6 +98,9 @@ impl McpToolCatalogCache {
         client_context: (&ElicitationCapability, &ClientMcpExtensions),
         connection_identity: Option<(&McpServerConnectionIdentity, McpProtocolMode, bool)>,
     ) -> Option<McpToolCatalogCacheContext> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::McpToolCatalog) {
+            return None;
+        }
         let identity = ToolCatalogIdentity::new(
             server_name,
             config,

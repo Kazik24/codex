@@ -11,6 +11,10 @@ use codex_features::Feature;
 use crate::Daemon;
 
 pub(crate) async fn allowed(daemon: &Daemon) -> Result<bool> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::SoftwareUpdates) {
+        return Ok(false);
+    }
+
     let home = daemon
         .settings_file
         .parent()

@@ -220,6 +220,13 @@ impl<S: BundleSource + 'static> CloudConfigBundleService<S> {
             return Ok(None);
         };
 
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ManagedConfiguration) {
+            return Err(CloudConfigBundleLoadError::new(
+                CloudConfigBundleLoadErrorCode::RequestFailed,
+                None,
+                "managed configuration sync disabled; no account-bound historical policy is available",
+            ));
+        }
         if self.cache_enabled {
             // Startup prefers a valid, identity-matched cache entry. The backend is
             // only consulted on cache miss or invalid cache contents.
@@ -273,6 +280,14 @@ impl<S: BundleSource + 'static> CloudConfigBundleService<S> {
         mut auth: S::Auth,
         trigger: &'static str,
     ) -> Result<Option<CloudConfigBundle>, CloudConfigBundleLoadError> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ManagedConfiguration) {
+            return Err(CloudConfigBundleLoadError::new(
+                CloudConfigBundleLoadErrorCode::RequestFailed,
+                None,
+                "managed configuration sync disabled; no account-bound historical policy is available",
+            ));
+        }
+
         let mut context = self.source.begin_fetch();
         let mut attempt = 1;
         let mut last_status_code: Option<u16> = None;
@@ -470,6 +485,10 @@ impl<S: BundleSource + 'static> CloudConfigBundleService<S> {
     }
 
     pub(crate) async fn refresh_cache_in_background(&self) {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ManagedConfiguration) {
+            return;
+        }
+
         loop {
             let mut refresh_interval = CLOUD_CONFIG_BUNDLE_CACHE_REFRESH_INTERVAL;
             if let Some(latest_bundle) = self.latest_bundle.get()

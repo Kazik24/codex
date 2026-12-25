@@ -29,6 +29,10 @@ impl ExecutorPluginConfig {
     }
 
     pub(crate) async fn prepare(&self) -> Result<PreparedReconcile, &'static str> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ExecutorPlugins) {
+            return Err("executor plugin synchronization disabled by [sync]");
+        }
+
         let writer = self
             .writers
             .acquire()

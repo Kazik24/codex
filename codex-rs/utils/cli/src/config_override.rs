@@ -106,7 +106,19 @@ impl CliConfigOverrides {
 }
 
 fn legacy_field(parent: &str, segment: &str) -> Result<String, String> {
-    let fields = crate::legacy_fields::fields(parent);
+    // These fork-specific device controls supplement the frozen legacy vocabulary.
+    if parent.is_empty() && segment == "sync" {
+        return Ok("sync".to_owned());
+    }
+    let fields = if parent == "sync" {
+        "enabled force_disable snapshot curated_plugins installed_plugin_bundles installed_plugin_metadata
+        marketplace_updates plugin_directory plugin_recommendations executor_plugins cloud_skills
+        cloud_plugins model_catalog feature_evaluations managed_configuration apps_tool_catalog
+        mcp_tool_catalog connector_directory connector_metadata account_preferences workspace_routing
+        release_checks software_updates announcements pet_assets"
+    } else {
+        crate::legacy_fields::fields(parent)
+    };
     if fields == "**" {
         return Ok(parent.to_owned());
     }
@@ -293,6 +305,37 @@ mod tests {
                 "tui.effects.starfield".to_string(),
             ])
         );
+    }
+
+    #[test]
+    fn device_sync_overrides_accept_known_fields_and_reject_unknown_fields() {
+        let overrides = CliConfigOverrides {
+            raw_overrides: vec![
+                "sync.enabled=false".into(),
+                "sync.force_disable=true".into(),
+                "sync.snapshot='/reviewed/snapshot'".into(),
+                "sync={curated_plugins=false, mcp_tool_catalog=false}".into(),
+            ],
+        };
+        pretty_assertions::assert_eq!(
+            overrides.legacy_keys().expect("device sync controls"),
+            BTreeSet::from([
+                "sync.enabled".to_string(),
+                "sync.force_disable".to_string(),
+                "sync.snapshot".to_string(),
+                "sync.curated_plugins".to_string(),
+                "sync.mcp_tool_catalog".to_string(),
+            ])
+        );
+        for entry in ["sync.typo=false", "profiles.dev.sync.enabled=false"] {
+            assert!(
+                CliConfigOverrides {
+                    raw_overrides: vec![entry.into()],
+                }
+                .legacy_keys()
+                .is_err()
+            );
+        }
     }
 
     #[test]

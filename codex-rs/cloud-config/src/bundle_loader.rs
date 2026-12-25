@@ -29,6 +29,11 @@ pub async fn managed_config_auth_manager(
     let Some(service_config) = requirements.config_server.as_ref() else {
         return Ok(None);
     };
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ManagedConfiguration) {
+        return Err(std::io::Error::other(
+            "managed configuration sync disabled; historical config-server policy unavailable",
+        ));
+    }
     crate::config_server_auth_manager(
         service_config,
         auth.codex_home,
@@ -109,6 +114,18 @@ pub async fn managed_config_bundle_loader(
     requirements: &ConfigRequirementsToml,
     previous: Option<&ConfigServerResolution>,
 ) -> CloudConfigBundleLoader {
+    if requirements.config_server.is_some()
+        && !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ManagedConfiguration)
+    {
+        return CloudConfigBundleLoader::new(async {
+            Err(codex_config::CloudConfigBundleLoadError::new(
+                codex_config::CloudConfigBundleLoadErrorCode::RequestFailed,
+                None,
+                "managed configuration sync disabled; historical managed-server policy unavailable",
+            ))
+        });
+    }
+
     if let Some(service_config) = requirements.config_server.as_ref() {
         return crate::config_server_bundle_loader(
             service_config.clone(),

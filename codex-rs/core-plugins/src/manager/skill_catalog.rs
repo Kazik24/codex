@@ -28,7 +28,9 @@ impl PluginsManager {
                 .remote_installed_plugins_cache
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if self.remote_installed_plugins_cache_matches_current_auth(&cache)
+            if codex_http_client::sync_allowed(
+                codex_http_client::SyncCategory::InstalledPluginMetadata,
+            ) && self.remote_installed_plugins_cache_matches_current_auth(&cache)
                 && let Some(plugins) = cache.plugins.as_ref()
             {
                 for plugin in plugins.iter().filter(|plugin| plugin.enabled) {

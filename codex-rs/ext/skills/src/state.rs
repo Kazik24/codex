@@ -303,6 +303,10 @@ impl SkillsThreadState {
         providers: &SkillProviders,
         query: SkillListQuery<'_>,
     ) -> SkillProviderResult<()> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudSkills) {
+            return Ok(());
+        }
+
         {
             let config = self
                 .config
@@ -357,6 +361,10 @@ impl SkillsThreadState {
         providers: &SkillProviders,
         query: SkillListQuery<'_>,
     ) -> SkillProviderResult<()> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudSkills) {
+            return Ok(());
+        }
+
         self.catalog_state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

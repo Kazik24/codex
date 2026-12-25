@@ -142,6 +142,12 @@ pub async fn fetch_cloud_account_skills(
     config: &RemotePluginServiceConfig,
     auth: &CodexAuth,
 ) -> Result<AccountSkillCatalog, RemotePluginCatalogError> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudSkills) {
+        return Err(RemotePluginCatalogError::UnexpectedResponse(
+            "Cloud skill sync disabled; historical account skill data unavailable".into(),
+        ));
+    }
+
     let auth = ensure_chatgpt_auth(Some(auth))?;
     let (linked, chatgpt) = tokio::join!(
         fetch_linked_skills(config, auth),
@@ -380,6 +386,12 @@ pub async fn fetch_cloud_builtin_skill_files(
     auth: &CodexAuth,
     uris: &[String],
 ) -> Result<Vec<String>, RemotePluginCatalogError> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudSkills) {
+        return Err(RemotePluginCatalogError::UnexpectedResponse(
+            "Cloud skill sync disabled; historical account skill data unavailable".into(),
+        ));
+    }
+
     // Older Cloud runtimes truncate the middle of entries longer than 4,000 bytes.
     // Reserve room for the file label in each part.
     const PART_BYTES: usize = 3000;

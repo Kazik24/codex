@@ -34,6 +34,15 @@ pub fn installed_marketplace_roots_from_layer_stack(
     let mut roots = marketplaces
         .iter()
         .filter_map(|(marketplace_name, marketplace)| {
+            if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::MarketplaceUpdates)
+                && marketplace.get("source_type").and_then(toml::Value::as_str) != Some("local")
+            {
+                warn!(
+                    marketplace_name,
+                    "historical Git marketplace unavailable; ignoring mutable checkout"
+                );
+                return None;
+            }
             if !marketplace.is_table() {
                 warn!(
                     marketplace_name,

@@ -28,6 +28,10 @@ pub fn get_upgrade_version(
     config: &LocalSettings,
     policy: &codex_http_client::NetworkPolicy,
 ) -> Option<String> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ReleaseChecks) {
+        return None;
+    }
+
     if !config.check_for_update_on_startup || is_source_build_version(CODEX_CLI_VERSION) {
         return None;
     }

@@ -92,6 +92,10 @@ impl DynamicConfig {
 }
 
 fn current_evaluations() -> Result<Arc<StatsigEvaluations>, &'static str> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::FeatureEvaluations) {
+        return Err("sync_disabled");
+    }
+
     // `pre_setup` also includes Statsig being intentionally disabled.
     let runtime = StatsigRuntime::current().ok_or("pre_setup")?;
     let values = runtime.evaluations.borrow().clone()?;

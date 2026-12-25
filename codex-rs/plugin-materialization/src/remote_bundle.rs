@@ -437,6 +437,16 @@ impl ValidatedRemotePluginBundle {
         config: &RemotePluginServiceConfig,
         limit: Option<u64>,
     ) -> Result<UnverifiedBundle, Box<(Self, RemotePluginBundleInstallError)>> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles)
+        {
+            return Err(Box::new((
+                self,
+                RemotePluginBundleInstallError::InvalidBundle(
+                    "plugin bundle sync disabled by [sync]".into(),
+                ),
+            )));
+        }
+
         match download_remote_plugin_bundle_with_limit(
             config,
             &self.bundle_download_url,

@@ -67,6 +67,10 @@ impl ConnectorMetadataStore {
         ids: &[String],
         include_tools: bool,
     ) -> HashMap<String, ConnectorMetadata> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ConnectorMetadata) {
+            return HashMap::new();
+        }
+
         let cache = CONNECTOR_METADATA_CACHE
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -90,6 +94,10 @@ impl ConnectorMetadataStore {
     /// Commits successfully fetched records without letting a late metadata-only response
     /// replace fresh tool summaries.
     pub fn commit(&self, records: &[ConnectorMetadata]) {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ConnectorMetadata) {
+            return;
+        }
+
         if records.is_empty() {
             return;
         }

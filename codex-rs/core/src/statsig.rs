@@ -45,7 +45,9 @@ impl Config {
     }
 
     fn statsig_key(&self) -> Option<String> {
-        if !self.features.enabled(Feature::StatsigGates) {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::FeatureEvaluations)
+            || !self.features.enabled(Feature::StatsigGates)
+        {
             return None;
         }
         option_env!("CODEX_BUNDLED_STATSIG_CLIENT_KEY")

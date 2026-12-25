@@ -216,6 +216,15 @@ impl PreparedReconcile {
         auth: &CodexAuth,
         selection: BundleSelection<'_>,
     ) -> Result<Self, PrepareError> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles)
+        {
+            return Err(PrepareError::Store(
+                crate::store::PluginStoreError::Invalid(
+                    "plugin reconciliation disabled by [sync]".into(),
+                ),
+            ));
+        }
+
         let store = PluginStore::try_new(writer.codex_home().to_owned())?;
         let config = &config.for_current_account();
         let assets = match selection {

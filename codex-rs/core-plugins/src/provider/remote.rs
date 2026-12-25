@@ -45,7 +45,9 @@ impl PluginProvider for RemoteMarketplaceProvider {
 
 impl RemoteMarketplaceProvider {
     pub(crate) fn is_active(query: MarketplaceQuery) -> bool {
-        query.remote_plugin_enabled && query.auth_mode.is_some_and(AuthMode::uses_codex_backend)
+        codex_http_client::sync_allowed(codex_http_client::SyncCategory::PluginDirectory)
+            && query.remote_plugin_enabled
+            && query.auth_mode.is_some_and(AuthMode::uses_codex_backend)
     }
 
     async fn suggestions(

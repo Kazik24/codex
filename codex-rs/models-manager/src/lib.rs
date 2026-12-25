@@ -33,3 +33,16 @@ pub fn client_version_to_whole() -> String {
         env!("CARGO_PKG_VERSION_PATCH")
     )
 }
+
+#[cfg(test)]
+mod frozen_snapshot_tests {
+    #[test]
+    fn historical_catalog_is_compatible_with_current_model_schema() {
+        let bytes = codex_http_client::SyncConfig::default()
+            .frozen_bytes("models.json")
+            .unwrap();
+        let catalog: codex_protocol::openai_models::ModelsResponse =
+            serde_json::from_slice(&bytes).unwrap();
+        assert!(!catalog.models.is_empty());
+    }
+}

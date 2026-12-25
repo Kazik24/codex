@@ -681,6 +681,12 @@ pub async fn fetch_recommended_plugins(
     config: &RemotePluginServiceConfig,
     auth: Option<&CodexAuth>,
 ) -> Result<RecommendedPluginsMode, RemotePluginCatalogError> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::PluginRecommendations) {
+        return Ok(RecommendedPluginsMode::Endpoint {
+            plugins: Vec::new(),
+        });
+    }
+
     let auth = ensure_chatgpt_auth(auth)?;
     let base_url = config.chatgpt_base_url.trim_end_matches('/');
     let mut url = Url::parse(&format!("{base_url}/ps/plugins/suggested/codex"))

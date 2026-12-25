@@ -47,6 +47,14 @@ pub(super) async fn resolve_attribution_policy(
     http_client_factory: &HttpClientFactory,
     runtime_auth: Option<&(Arc<RuntimeAuthManager>, RuntimeAuthMode)>,
 ) -> Option<GitAttributionPolicy> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::AccountPreferences) {
+        return Some(GitAttributionPolicy {
+            auth_generation: auth_generation(auth_manager),
+            enabled: false,
+            retry_at: None,
+        });
+    }
+
     let initial_auth_generation = auth_generation(auth_manager);
     timeout(POLICY_RESOLUTION_TIMEOUT, async {
         let mut recovery_generation = initial_auth_generation;

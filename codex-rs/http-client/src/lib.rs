@@ -22,8 +22,12 @@ mod response;
 mod retry_after;
 mod route_aware_client_pool;
 mod route_aware_redirect;
+pub mod sync_policy;
 mod tls_backend_fallback;
 mod transport;
+pub use sync_policy::{
+    SyncCategory, SyncConfig, set_device_sync_config, sync_allowed, sync_config,
+};
 
 pub use crate::chatgpt_cloudflare_cookies::with_chatgpt_cloudflare_cookie_store;
 pub use crate::chatgpt_hosts::is_allowed_chatgpt_host;

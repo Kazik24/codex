@@ -48,7 +48,9 @@ struct ReconciliationPolicy {
 impl ReconciliationPolicy {
     fn from_features(features: &Features) -> Self {
         Self {
-            enabled: features.enabled(Feature::Plugins)
+            enabled: codex_http_client::sync_allowed(
+                codex_http_client::SyncCategory::ExecutorPlugins,
+            ) && features.enabled(Feature::Plugins)
                 && features.enabled(Feature::ExecutorPluginReconciliation),
         }
     }

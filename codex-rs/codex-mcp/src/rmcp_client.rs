@@ -957,6 +957,13 @@ pub(crate) async fn list_tools_for_client_uncached(
     catalog_item_limit: usize,
     server_instructions: Option<&str>,
 ) -> Result<(Vec<ToolInfo>, Option<Arc<serde_json::Value>>)> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::McpToolCatalog)
+        || (server_name == CODEX_APPS_MCP_SERVER_NAME
+            && !codex_http_client::sync_allowed(codex_http_client::SyncCategory::AppsToolCatalog))
+    {
+        anyhow::bail!("Apps tool catalog sync disabled by [sync]");
+    }
+
     let is_codex_apps_mcp_server = server_name == CODEX_APPS_MCP_SERVER_NAME;
     let meta = StdMutex::new(None);
     let fetch_start = Instant::now();
@@ -1274,6 +1281,15 @@ async fn start_server_task(
         catalog_item_limit,
         server_capabilities,
     } = params;
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::McpToolCatalog)
+        || (is_codex_apps_mcp_server
+            && !codex_http_client::sync_allowed(codex_http_client::SyncCategory::AppsToolCatalog))
+    {
+        return Err(anyhow!(
+            "Apps catalog sync disabled; historical tool declarations unavailable"
+        )
+        .into());
+    }
     let send_elicitation = elicitation_requests.make_sender(
         server_key,
         server_name.clone(),
