@@ -47,6 +47,17 @@ pub(crate) async fn ensure_builtin_pet(
     pet: catalog::BuiltinPet,
     http_client: &RouteAwareClientPool,
 ) -> Result<()> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::PetAssets) {
+        let source = codex_http_client::sync_config()
+            .frozen_path(&format!("pet-assets/{}", pet.spritesheet_file))?;
+        let destination = builtin_spritesheet_path(codex_home, pet.spritesheet_file);
+        if let Some(parent) = destination.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(source, destination)?;
+        return Ok(());
+    }
+
     let destination = builtin_spritesheet_path(codex_home, pet.spritesheet_file);
     let cache_destination = destination.clone();
     let cache_valid = tokio::task::spawn_blocking(move || {

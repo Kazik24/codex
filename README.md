@@ -1,3 +1,5 @@
+> **Fork notice:** This is a fork of [OpenAI Codex](https://github.com/openai/codex) with controls for disabling remote synchronization and telemetry. Build this fork and run `codex -c sync.enabled=false` to disable them by default. Authentication and inference remain available; see [sync controls](docs/FROZEN-SYNC.md) for individual overrides and the `sync.force_disable` kill switch.
+
 <p align="center"><strong>Codex CLI</strong> is a coding agent from OpenAI that runs locally on your computer.
 <p align="center">
   <img src="https://github.com/openai/codex/blob/main/.github/codex-cli-splash.png" alt="Codex CLI splash" width="80%" />

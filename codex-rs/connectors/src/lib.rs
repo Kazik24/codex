@@ -125,6 +125,10 @@ pub struct DirectoryApp {
 pub fn cached_directory_connectors(
     cache_context: &ConnectorDirectoryCacheContext,
 ) -> Option<Arc<[AppInfo]>> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ConnectorDirectory) {
+        return None;
+    }
+
     if let Some(cached_connectors) = cached_directory_connectors_in_memory(&cache_context.cache_key)
     {
         return Some(cached_connectors);
@@ -179,6 +183,12 @@ where
     F: FnMut(String) -> Fut,
     Fut: Future<Output = anyhow::Result<DirectoryListResponse>>,
 {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::ConnectorDirectory) {
+        anyhow::bail!(
+            "connector directory sync disabled; historical account directory unavailable"
+        );
+    }
+
     if !force_refetch
         && let Some(cached_connectors) =
             unexpired_directory_connectors_in_memory(&cache_context.cache_key)

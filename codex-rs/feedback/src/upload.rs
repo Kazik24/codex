@@ -24,6 +24,14 @@ use crate::MAX_DECODED_UPLOAD_BYTES;
 
 pub(super) const DEFAULT_RATE_LIMIT: Duration = Duration::from_secs(/*secs*/ 60);
 
+pub(super) fn ensure_telemetry_enabled() -> Result<()> {
+    anyhow::ensure!(
+        codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry),
+        "feedback uploads disabled by sync policy"
+    );
+    Ok(())
+}
+
 pub(super) enum EnvelopeKind {
     Event,
     Attachment,
@@ -63,6 +71,7 @@ pub(super) async fn send_envelope(
     // Retain the exact request bytes for at most two diagnostic retries. Never replay the core.
     let mut retry_delays = [250, 500].map(Duration::from_millis).into_iter();
     let response = loop {
+        ensure_telemetry_enabled()?;
         let timeout = deadline.saturating_duration_since(Instant::now());
         anyhow::ensure!(!timeout.is_zero(), "feedback upload deadline exceeded");
         let response = envelope_request(client_pool, dsn, body.clone(), timeout)

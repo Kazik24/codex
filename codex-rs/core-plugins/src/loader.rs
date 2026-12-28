@@ -185,7 +185,21 @@ async fn load_plugins_from_layer_stack_with_scope(
         store,
         remote_global_catalog_active,
     );
+    let effective = config_layer_stack.effective_config();
     for (plugin_id, plugin) in &mut configured_plugins {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::MarketplaceUpdates)
+            && let Ok(id) = PluginId::parse(plugin_id)
+            && let Some(marketplace) = effective
+                .get("marketplaces")
+                .and_then(|m| m.get(id.marketplace_name.as_str()))
+            && marketplace.get("source_type").and_then(toml::Value::as_str) != Some("local")
+        {
+            warn!(
+                plugin = plugin_id,
+                "marketplace sync disabled; historical third-party marketplace unavailable"
+            );
+            plugin.enabled = Some(false);
+        }
         plugin.enabled =
             Some(plugin.enabled.unwrap_or(true) && plugin_policy.allows_plugin(plugin_id));
     }
@@ -1857,6 +1871,10 @@ fn clone_git_plugin_source(
     destination: &Path,
     mode: PluginGitMode,
 ) -> Result<(), String> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles) {
+        return Err("plugin acquisition disabled by [sync]".to_owned());
+    }
+
     let clone_cwd = match mode {
         PluginGitMode::Automatic => Some(codex_home),
         PluginGitMode::Manual => None,

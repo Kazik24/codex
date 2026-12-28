@@ -89,6 +89,19 @@ impl PluginsManager {
         request: RemotePluginInstallRequest,
         on_effective_plugins_changed: Option<EffectivePluginsChangedCallback>,
     ) -> Result<RemotePluginInstallOutcome, RemotePluginOperationError> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles)
+            || !codex_http_client::sync_allowed(
+                codex_http_client::SyncCategory::InstalledPluginMetadata,
+            )
+        {
+            return Err(RemotePluginOperationError {
+                plugin_id: None,
+                kind: Box::new(RemotePluginOperationErrorKind::InvalidRequest(
+                    "remote plugin mutations disabled by [sync]".into(),
+                )),
+            });
+        }
+
         use RemotePluginOperationErrorKind as Error;
         let unresolved = |kind| RemotePluginOperationError {
             plugin_id: None,
@@ -222,6 +235,19 @@ impl PluginsManager {
         remote_plugin_id: &str,
         on_effective_plugins_changed: Option<EffectivePluginsChangedCallback>,
     ) -> Result<RemotePluginUninstallOutcome, RemotePluginOperationError> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles)
+            || !codex_http_client::sync_allowed(
+                codex_http_client::SyncCategory::InstalledPluginMetadata,
+            )
+        {
+            return Err(RemotePluginOperationError {
+                plugin_id: None,
+                kind: Box::new(RemotePluginOperationErrorKind::InvalidRequest(
+                    "remote plugin mutations disabled by [sync]".into(),
+                )),
+            });
+        }
+
         use RemotePluginOperationErrorKind as Error;
         let unresolved = |kind| RemotePluginOperationError {
             plugin_id: None,

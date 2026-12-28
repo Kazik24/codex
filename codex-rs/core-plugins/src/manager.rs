@@ -846,6 +846,12 @@ impl PluginsManager {
     }
 
     fn remote_global_catalog_active(&self, config: &PluginsConfigInput) -> bool {
+        if !codex_http_client::sync_allowed(
+            codex_http_client::SyncCategory::InstalledPluginMetadata,
+        ) {
+            return false;
+        }
+
         config.remote_plugin_enabled && self.auth_mode().is_some_and(AuthMode::uses_codex_backend)
     }
 
@@ -855,6 +861,10 @@ impl PluginsManager {
         config: &PluginsConfigInput,
         on_effective_plugins_changed: Option<EffectivePluginsChangedCallback>,
     ) {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CuratedPlugins) {
+            return;
+        }
+
         if config.plugins_enabled
             && !self.remote_global_catalog_active(config)
             && MarketplacePolicy::from_requirements(config.config_layer_stack.requirements())
@@ -1207,6 +1217,12 @@ impl PluginsManager {
     }
 
     fn remote_installed_plugins_snapshot(&self) -> RemoteInstalledPluginsSnapshot {
+        if !codex_http_client::sync_allowed(
+            codex_http_client::SyncCategory::InstalledPluginMetadata,
+        ) {
+            return RemoteInstalledPluginsSnapshot::default();
+        }
+
         let cache = match self.remote_installed_plugins_cache.read() {
             Ok(cache) => cache,
             Err(err) => err.into_inner(),
@@ -1369,6 +1385,12 @@ impl PluginsManager {
         visible_marketplaces: &[&str],
         display_assets: InstalledPluginDisplayAssets,
     ) -> Option<Vec<crate::remote::RemoteMarketplace>> {
+        if !codex_http_client::sync_allowed(
+            codex_http_client::SyncCategory::InstalledPluginMetadata,
+        ) {
+            return None;
+        }
+
         let cache = match self.remote_installed_plugins_cache.read() {
             Ok(cache) => cache,
             Err(err) => err.into_inner(),
@@ -1397,6 +1419,10 @@ impl PluginsManager {
         config: &PluginsConfigInput,
         auth: Option<&CodexAuth>,
     ) -> Vec<crate::remote::RemoteDiscoverablePlugin> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::PluginDirectory) {
+            return Vec::new();
+        }
+
         if !config.plugins_enabled || !config.remote_plugin_enabled {
             return Vec::new();
         }
@@ -1742,6 +1768,12 @@ impl PluginsManager {
         on_effective_plugins_changed: Option<EffectivePluginsChangedCallback>,
         change: EffectivePluginsChange,
     ) {
+        if !codex_http_client::sync_allowed(
+            codex_http_client::SyncCategory::InstalledPluginMetadata,
+        ) {
+            return;
+        }
+
         if !config.plugins_enabled {
             return;
         }
@@ -1770,6 +1802,11 @@ impl PluginsManager {
         on_effective_plugins_changed: Option<EffectivePluginsChangedCallback>,
         source: InstalledPluginSyncSource,
     ) {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles)
+        {
+            return;
+        }
+
         if !config.plugins_enabled {
             return;
         }
@@ -1964,6 +2001,10 @@ impl PluginsManager {
         auth: Option<CodexAuth>,
         scopes: BTreeSet<RemotePluginScope>,
     ) {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::PluginDirectory) {
+            return;
+        }
+
         if !config.plugins_enabled || scopes.is_empty() {
             return;
         }
@@ -2054,6 +2095,11 @@ impl PluginsManager {
         config: &PluginsConfigInput,
         auth: Option<&CodexAuth>,
     ) -> Result<Vec<String>, RemotePluginFetchError> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::PluginRecommendations)
+        {
+            return Ok(Vec::new());
+        }
+
         if !config.plugins_enabled {
             return Ok(Vec::new());
         }
@@ -2085,6 +2131,13 @@ impl PluginsManager {
         config: &PluginsConfigInput,
         auth: Option<&CodexAuth>,
     ) -> RecommendedPluginsMode {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::PluginRecommendations)
+        {
+            return RecommendedPluginsMode::Endpoint {
+                plugins: Vec::new(),
+            };
+        }
+
         if !config.plugins_enabled
             || !config.remote_plugin_enabled
             || !auth.is_some_and(CodexAuth::uses_codex_backend)
@@ -3002,7 +3055,9 @@ impl PluginsManager {
                 config,
                 on_effective_plugins_changed.clone(),
             );
-            let should_spawn_marketplace_auto_upgrade = {
+            let should_spawn_marketplace_auto_upgrade = codex_http_client::sync_allowed(
+                codex_http_client::SyncCategory::MarketplaceUpdates,
+            ) && {
                 let mut state = match self.configured_marketplace_upgrade_state.write() {
                     Ok(state) => state,
                     Err(err) => err.into_inner(),
@@ -3120,6 +3175,10 @@ impl PluginsManager {
         mode: PluginGitMode,
         reload_config: &ConfigLayerReload,
     ) -> Result<ConfiguredMarketplaceUpgradeOutcome, String> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::MarketplaceUpdates) {
+            return Err("marketplace updates disabled by [sync]".into());
+        }
+
         let mut outcome = upgrade_configured_git_marketplaces_with_mode(
             self.codex_home.as_path(),
             &config.config_layer_stack,
@@ -3183,6 +3242,10 @@ impl PluginsManager {
         context: &PluginMarketplaceContext,
         marketplaces: &[ConfiguredMarketplace],
     ) {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::MarketplaceUpdates) {
+            return;
+        }
+
         if let Some(request) = context.non_curated_cache_refresh_request(
             self,
             marketplaces,
@@ -3198,6 +3261,10 @@ impl PluginsManager {
         self: &Arc<Self>,
         context: &PluginMarketplaceContext,
     ) -> bool {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::MarketplaceUpdates) {
+            return false;
+        }
+
         let Ok(_refresh_permit) = self.non_curated_cache_refresh_lock.acquire().await else {
             return false;
         };

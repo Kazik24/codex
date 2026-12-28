@@ -11,6 +11,7 @@ workspace = true
 anyhow = { workspace = true }
 arc-swap = { workspace = true }
 codex-config = { workspace = true }
+codex-http-client = { workspace = true }
 codex-login = { workspace = true }
 codex-otel = { workspace = true }
 codex-plugin = { workspace = true }

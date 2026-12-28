@@ -51,6 +51,9 @@ pub(crate) fn install_global_statsig_settings(settings: StatsigMetricsSettings) 
 }
 
 pub(crate) fn global_statsig_settings() -> Option<StatsigMetricsSettings> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry) {
+        return None;
+    }
     if GLOBAL_METRICS
         .get()
         .is_some_and(|metrics| metrics.active_inner().network_policy.is_managed())

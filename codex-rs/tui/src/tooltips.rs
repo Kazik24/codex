@@ -179,6 +179,16 @@ pub(crate) mod announcement {
 
     /// Prewarm the cache of the announcement tip.
     pub(crate) fn prewarm(http_client_factory: HttpClientFactory) {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::Announcements) {
+            let tip = codex_http_client::sync_config()
+                .frozen_bytes("announcement_tip.toml")
+                .ok()
+                .and_then(|bytes| String::from_utf8(bytes).ok())
+                .and_then(|text| AnnouncementTips::parse(&text));
+            let _ = ANNOUNCEMENT_TIP.set(tip);
+            return;
+        }
+
         if ANNOUNCEMENT_TIP.get().is_some() {
             return;
         }

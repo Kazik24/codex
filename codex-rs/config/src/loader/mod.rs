@@ -157,6 +157,25 @@ pub async fn load_config_layers_state(
         strict_config,
         cloud_config_bundle,
     } = options.into();
+    let mut device_sync = if overrides.ignore_user_config {
+        codex_http_client::SyncConfig::default()
+    } else {
+        codex_http_client::SyncConfig::load(codex_home)?
+    };
+    let mut device_sync_value = toml::Value::try_from(&device_sync).map_err(io::Error::other)?;
+    for (key, value) in cli_overrides {
+        if key == "sync" {
+            device_sync_value = value.clone();
+        } else if let Some(key) = key.strip_prefix("sync.") {
+            device_sync_value
+                .as_table_mut()
+                .ok_or_else(|| io::Error::other("sync must be a table"))?
+                .insert(key.to_owned(), value.clone());
+        }
+    }
+    device_sync = device_sync_value.try_into().map_err(io::Error::other)?;
+    device_sync.resolve_paths(codex_home);
+    codex_http_client::set_device_sync_config(device_sync)?;
     let packaged_defaults_layer = if let Some(file) = &overrides.packaged_defaults_path {
         let config = layer_io::read_config_from_path(
             fs,

@@ -3420,7 +3420,7 @@ impl Config {
                 .as_ref(),
         )?;
         let orchestrator = cfg.orchestrator.as_ref();
-        let cloud_skill_enabled = cfg
+        let cloud_skill_enabled = codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudSkills) && cfg
             .cloud
             .as_ref()
             .and_then(|cloud| cloud.skills.as_ref())
@@ -4344,7 +4344,16 @@ impl Config {
         let review_model = override_review_model.or(cfg.review_model);
 
         let check_for_update_on_startup = cfg.check_for_update_on_startup.unwrap_or(true);
-        let model_catalog = load_model_catalog(cfg.model_catalog_json.clone())?;
+        let model_catalog = if codex_http_client::sync_allowed(codex_http_client::SyncCategory::ModelCatalog) {
+            load_model_catalog(cfg.model_catalog_json.clone())?
+        } else {
+            let bytes = codex_http_client::sync_config().frozen_bytes("models.json")?;
+            let catalog: ModelsResponse = serde_json::from_slice(&bytes).map_err(std::io::Error::other)?;
+            if catalog.models.is_empty() {
+                return Err(std::io::Error::other("frozen model catalog must contain at least one model"));
+            }
+            Some(catalog)
+        };
 
         let log_dir = cfg
             .log_dir
@@ -4785,8 +4794,12 @@ impl Config {
                 .and_then(|tui| tui.disable_paste_burst)
                 .or(cfg.disable_paste_burst)
                 .unwrap_or(false),
-            analytics_enabled: cfg.analytics.as_ref().and_then(|a| a.enabled),
-            feedback_enabled: cfg
+            analytics_enabled: if codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry) {
+                cfg.analytics.as_ref().and_then(|a| a.enabled)
+            } else {
+                Some(false)
+            },
+            feedback_enabled: codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry) && cfg
                 .feedback
                 .as_ref()
                 .and_then(|feedback| feedback.enabled)

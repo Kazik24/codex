@@ -194,9 +194,16 @@ impl OtelProvider {
     }
 
     pub fn try_new(settings: &OtelSettings) -> Result<Option<Self>, Box<dyn Error>> {
-        let log_enabled = !matches!(settings.exporter, OtelExporter::None);
-        let trace_enabled = !matches!(settings.trace_exporter, OtelExporter::None);
-        let metric_exporter = crate::config::resolve_exporter(&settings.metrics_exporter);
+        let telemetry_enabled =
+            codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry);
+        let log_enabled = telemetry_enabled && !matches!(settings.exporter, OtelExporter::None);
+        let trace_enabled =
+            telemetry_enabled && !matches!(settings.trace_exporter, OtelExporter::None);
+        let metric_exporter = if telemetry_enabled {
+            crate::config::resolve_exporter(&settings.metrics_exporter)
+        } else {
+            OtelExporter::None
+        };
         let metrics_enabled = !matches!(metric_exporter, OtelExporter::None);
 
         if !log_enabled && !trace_enabled && !metrics_enabled {

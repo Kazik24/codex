@@ -113,10 +113,11 @@ impl SkillsThreadState {
 
     pub(crate) fn cloud_skills_available(&self) -> bool {
         self.cloud_skills_available
+            && codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudSkills)
     }
 
     pub(crate) fn cloud_skill_enabled(&self) -> bool {
-        self.cloud_skills_available && self.config().cloud_skill_enabled
+        self.cloud_skills_available() && self.config().cloud_skill_enabled
     }
 
     pub(crate) fn prepare_step_catalog(
@@ -280,6 +281,9 @@ impl SkillsThreadState {
     /// Returns the currently authorized cached Cloud catalog without refreshing it.
     /// Preparation decides whether Cloud is enabled using its captured config.
     pub(crate) fn available_cloud_catalog(&self) -> Option<SkillCatalog> {
+        if !self.cloud_skills_available() {
+            return None;
+        }
         self.catalog_state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -301,6 +305,9 @@ impl SkillsThreadState {
         query: SkillListQuery<'_>,
         turn_store: &ExtensionData,
     ) -> SkillProviderResult<()> {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CloudSkills) {
+            return Ok(());
+        }
         // Wait without holding config/catalog state or the MCP runtime permit.
         let (mut refresh_succeeded, waited) = match self.cloud_refresh_lock.try_lock() {
             Ok(guard) => (guard, false),
@@ -311,7 +318,7 @@ impl SkillsThreadState {
                 .config
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if !config.cloud_skill_enabled || !self.cloud_skills_available {
+            if !config.cloud_skill_enabled || !self.cloud_skills_available() {
                 return Ok(());
             }
             let mut catalogs = self
@@ -426,7 +433,7 @@ impl SkillsThreadState {
                 .config
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if !config.cloud_skill_enabled || !self.cloud_skills_available {
+            if !config.cloud_skill_enabled || !self.cloud_skills_available() {
                 return Err(SkillProviderError::new("cloud skills are disabled"));
             }
             let mut catalogs = self

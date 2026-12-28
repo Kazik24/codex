@@ -702,6 +702,7 @@ impl FeedbackSnapshot {
         use sentry::protocol::EnvelopeItem;
         use sentry::types::Dsn;
 
+        upload::ensure_telemetry_enabled()?;
         let started_at = Instant::now();
         let dsn = Dsn::from_str(dsn).map_err(|error| anyhow!("invalid DSN: {error}"))?;
 

@@ -13,6 +13,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+codex-http-client = { workspace = true }
 blake3 = { workspace = true }
 codex-analytics = { workspace = true }
 codex-config = { workspace = true }

@@ -28,8 +28,19 @@ fn denied(error: codex_http_client::NetworkPolicyDenied) -> OTelSdkError {
     OTelSdkError::InternalFailure(error.to_string())
 }
 
+fn ensure_telemetry_enabled() -> OTelSdkResult {
+    if codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry) {
+        Ok(())
+    } else {
+        Err(OTelSdkError::InternalFailure(
+            "telemetry disabled by sync policy".into(),
+        ))
+    }
+}
+
 impl<E: SpanExporter> SpanExporter for PolicyExporter<E> {
     async fn export(&self, batch: Vec<SpanData>) -> OTelSdkResult {
+        ensure_telemetry_enabled()?;
         let permit = self.policy.acquire_for_unsupported_sdk().map_err(denied)?;
         let export = self.exporter.export(batch);
         permit.run(export).await.map_err(denied)?
@@ -38,6 +49,7 @@ impl<E: SpanExporter> SpanExporter for PolicyExporter<E> {
         self.exporter.shutdown_with_timeout(timeout)
     }
     fn force_flush(&mut self) -> OTelSdkResult {
+        ensure_telemetry_enabled()?;
         self.exporter.force_flush()
     }
     fn set_resource(&mut self, resource: &Resource) {
@@ -47,6 +59,7 @@ impl<E: SpanExporter> SpanExporter for PolicyExporter<E> {
 
 impl<E: LogExporter> LogExporter for PolicyExporter<E> {
     async fn export(&self, batch: LogBatch<'_>) -> OTelSdkResult {
+        ensure_telemetry_enabled()?;
         let permit = self.policy.acquire_for_unsupported_sdk().map_err(denied)?;
         let export = self.exporter.export(batch);
         permit.run(export).await.map_err(denied)?
@@ -61,11 +74,13 @@ impl<E: LogExporter> LogExporter for PolicyExporter<E> {
 
 impl<E: PushMetricExporter> PushMetricExporter for PolicyExporter<E> {
     async fn export(&self, metrics: &ResourceMetrics) -> OTelSdkResult {
+        ensure_telemetry_enabled()?;
         let permit = self.policy.acquire_for_unsupported_sdk().map_err(denied)?;
         let export = self.exporter.export(metrics);
         permit.run(export).await.map_err(denied)?
     }
     fn force_flush(&self) -> OTelSdkResult {
+        ensure_telemetry_enabled()?;
         self.exporter.force_flush()
     }
     fn shutdown_with_timeout(&self, timeout: Duration) -> OTelSdkResult {

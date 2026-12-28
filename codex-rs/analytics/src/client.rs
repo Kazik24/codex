@@ -291,6 +291,9 @@ impl AnalyticsEventsQueue {
     }
 
     fn try_send(&self, input: AnalyticsFact) {
+        if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry) {
+            return;
+        }
         if self
             .sender
             .try_send(AnalyticsEventsQueueMessage::Fact(Box::new(input)))
@@ -400,7 +403,9 @@ impl AnalyticsEventsClient {
         });
         let destination = AnalyticsEventsDestination::from_base_url(base_url, api_key_headers);
         Self {
-            queue: (analytics_enabled != Some(false)).then(|| {
+            queue: (analytics_enabled != Some(false)
+                && codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry))
+            .then(|| {
                 AnalyticsEventsQueue::new(Arc::clone(&auth_manager), destination, runtime_auth)
             }),
         }
@@ -452,6 +457,7 @@ impl AnalyticsEventsClient {
 
     pub fn is_enabled(&self) -> bool {
         self.queue.is_some()
+            && codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry)
     }
 
     pub fn track_plugin_measurements(&self, mut input: PluginMeasurementsInput) {
@@ -1070,7 +1076,9 @@ async fn send_track_events(
     thread_products: &ThreadProducts,
     runtime_auth: Option<&(RuntimeAuthSlot, RuntimeAuthMode)>,
 ) {
-    if events.is_empty() {
+    if events.is_empty()
+        || !codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry)
+    {
         return;
     }
 
@@ -1150,7 +1158,9 @@ async fn send_track_events_request(
     product_sku: Option<&str>,
     runtime_auth: Option<&(RuntimeAuthSlot, RuntimeAuthMode)>,
 ) {
-    if events.is_empty() {
+    if events.is_empty()
+        || !codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry)
+    {
         return;
     }
 

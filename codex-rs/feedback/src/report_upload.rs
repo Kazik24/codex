@@ -30,6 +30,8 @@ const REPORT_PART_UPLOAD_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 300);
 /// The upstream HTTP result, not proof of durable storage in Sentry.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FeedbackDelivery {
+    /// Local sync policy blocked the upload before any network request.
+    Disabled,
     Accepted {
         retry_after: Option<Duration>,
     },
@@ -49,6 +51,7 @@ pub struct FeedbackTransport {
 
 impl FeedbackTransport {
     pub fn new(http_client_factory: HttpClientFactory) -> Result<Self> {
+        upload::ensure_telemetry_enabled()?;
         Ok(Self {
             client_pool: RouteAwareClientPool::new_without_redirects_or_request_logging(
                 http_client_factory,
@@ -62,6 +65,9 @@ impl FeedbackTransport {
 
     /// Make one attempt. Callers own retry decisions and must retain the same bytes.
     pub async fn send(&self, envelope: Vec<u8>) -> FeedbackDelivery {
+        if upload::ensure_telemetry_enabled().is_err() {
+            return FeedbackDelivery::Disabled;
+        }
         let response = upload::envelope_request(
             &self.client_pool,
             &self.dsn,

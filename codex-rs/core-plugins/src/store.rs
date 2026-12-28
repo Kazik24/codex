@@ -55,6 +55,9 @@ pub(crate) struct ActivePluginInstallation {
 
 impl ActivePluginInstallation {
     pub(crate) fn persisted_remote_plugin_id(&self) -> Result<Option<String>, PluginStoreError> {
+        if use_frozen_plugin(&self.plugin_id) {
+            return Ok(None);
+        }
         let contents = match fs::read_to_string(self.remote_plugin_install_metadata_path.as_path())
         {
             Ok(contents) => contents,
@@ -148,12 +151,39 @@ impl PluginStore {
     }
 
     pub fn active_plugin_version(&self, plugin_id: &PluginId) -> Option<String> {
+        if use_frozen_plugin(plugin_id) {
+            return self
+                .active_plugin_root(plugin_id)
+                .map(|_| "frozen-snapshot".to_owned());
+        }
         codex_core_plugin_common::installed::active_plugin_version(
             &self.plugin_base_root(plugin_id),
         )
     }
 
     pub fn active_plugin_root(&self, plugin_id: &PluginId) -> Option<AbsolutePathBuf> {
+        if use_frozen_plugin(plugin_id) {
+            let relative = if matches!(
+                plugin_id.marketplace_name.as_str(),
+                "openai-curated"
+                    | "openai-curated-remote"
+                    | "openai-api-curated"
+                    | "openai-bundled"
+            ) {
+                format!("plugins/plugins/{}", plugin_id.plugin_name)
+            } else {
+                format!(
+                    "marketplaces/{}/plugins/{}",
+                    plugin_id.marketplace_name, plugin_id.plugin_name
+                )
+            };
+            return AbsolutePathBuf::from_absolute_path(
+                codex_http_client::sync_config()
+                    .frozen_path(&relative)
+                    .ok()?,
+            )
+            .ok();
+        }
         self.active_plugin_version(plugin_id)
             .map(|plugin_version| self.plugin_root(plugin_id, &plugin_version))
     }
@@ -757,6 +787,16 @@ fn copy_dir_recursive(source: &Path, target: &Path) -> Result<(), PluginStoreErr
     }
 
     Ok(())
+}
+
+fn use_frozen_plugin(id: &PluginId) -> bool {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::InstalledPluginBundles) {
+        return true;
+    }
+    matches!(
+        id.marketplace_name.as_str(),
+        "openai-curated" | "openai-api-curated"
+    ) && !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CuratedPlugins)
 }
 
 #[cfg(test)]

@@ -157,6 +157,11 @@ pub async fn read_connector_metadata(
     include_tools: bool,
 ) -> anyhow::Result<ConnectorMetadataReadResult> {
     anyhow::ensure!(
+        codex_http_client::sync_allowed(codex_http_client::SyncCategory::ConnectorMetadata),
+        "connector metadata sync disabled; historical account metadata unavailable"
+    );
+
+    anyhow::ensure!(
         auth.uses_codex_backend(),
         "ChatGPT backend requests require Codex backend auth"
     );

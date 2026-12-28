@@ -59,6 +59,11 @@ struct CuratedPluginsBackupArchiveResponse {
 }
 
 pub fn curated_plugins_repo_path(codex_home: &Path) -> PathBuf {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CuratedPlugins) {
+        return codex_http_client::sync_config()
+            .snapshot_root()
+            .join("plugins");
+    }
     codex_home.join(CURATED_PLUGINS_RELATIVE_DIR)
 }
 
@@ -78,6 +83,10 @@ pub fn sync_openai_plugins_repo(
     codex_home: &Path,
     http_client_factory: HttpClientFactory,
 ) -> Result<String, String> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::CuratedPlugins) {
+        return Err("curated plugin synchronization disabled by [sync]".into());
+    }
+
     // Keep Git-only egress working without trusting workspace PATH entries.
     let git_binary = codex_utils_path::system_executable("git");
     // Apple's /usr/bin/git is an installer shim when developer tools are absent.

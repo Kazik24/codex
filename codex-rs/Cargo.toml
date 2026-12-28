@@ -663,9 +663,6 @@ split-debuginfo = "off"
 # sidecar symbols and stripped the binaries.
 strip = false
 
-# Balance parallel release code generation against binary size.
-codegen-units = 4
-
 [profile.profiling]
 inherits = "release"
 debug = "full"

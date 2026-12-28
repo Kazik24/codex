@@ -8,6 +8,12 @@ pub(super) fn clone_git_source(
     sparse_paths: &[String],
     destination: &Path,
 ) -> Result<(), MarketplaceAddError> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::MarketplaceUpdates) {
+        return Err(MarketplaceAddError::InvalidRequest(
+            "marketplace acquisition disabled by [sync]".into(),
+        ));
+    }
+
     let destination_string = destination.to_string_lossy().to_string();
     if sparse_paths.is_empty() {
         run_git(

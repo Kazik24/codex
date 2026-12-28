@@ -8,9 +8,17 @@ use codex_config::types::OtelConfigToml;
 use codex_config::types::OtelExporterKind;
 
 pub(crate) fn resolve_config(
-    config: OtelConfigToml,
+    mut config: OtelConfigToml,
     startup_warnings: &mut Vec<String>,
 ) -> OtelConfig {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry) {
+        config.exporter = Some(OtelExporterKind::None);
+        config.trace_exporter = Some(OtelExporterKind::None);
+        config.metrics_exporter = Some(OtelExporterKind::None);
+        config.log_user_prompt = Some(false);
+        config.log_agent_responses = Some(false);
+        config.log_guardian_assessments = Some(false);
+    }
     let log_user_prompt = config.log_user_prompt.unwrap_or(false);
     let environment = config
         .environment

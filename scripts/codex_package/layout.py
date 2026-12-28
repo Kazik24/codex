@@ -1,10 +1,12 @@
 """Canonical Codex package directory layout."""
 
 import json
+import os
 import shutil
 import stat
 from pathlib import Path
 
+from .targets import REPO_ROOT
 from .targets import PackageInputs
 from .targets import PackageVariant
 from .targets import TargetSpec
@@ -78,6 +80,10 @@ def build_package_dir(
             resources_dir / "codex-windows-sandbox-setup.exe",
             is_windows=True,
         )
+
+    frozen = Path(os.environ.get("CODEX_FROZEN_RESOURCES", REPO_ROOT.parent / "resources" / "frozen"))
+    if frozen.is_dir():
+        shutil.copytree(frozen, resources_dir / "frozen")
 
     metadata = {
         "layoutVersion": LAYOUT_VERSION,

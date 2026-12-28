@@ -658,6 +658,9 @@ fn build_otlp_metric_exporter(
     temporality: Temporality,
     factory: &codex_http_client::HttpClientFactory,
 ) -> Result<opentelemetry_otlp::MetricExporter> {
+    if !codex_http_client::sync_allowed(codex_http_client::SyncCategory::Telemetry) {
+        return Err(MetricsError::ExporterDisabled);
+    }
     match exporter {
         OtelExporter::None => Err(MetricsError::ExporterDisabled),
         OtelExporter::Statsig => build_otlp_metric_exporter(
