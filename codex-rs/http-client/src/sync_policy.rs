@@ -89,6 +89,7 @@ pub struct SyncConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cloud_plugins: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Defaults to true independently of `enabled`; explicit settings and `force_disable` still apply.
     pub model_catalog: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feature_evaluations: Option<bool>,
@@ -167,7 +168,7 @@ impl SyncConfig {
                 SyncCategory::ExecutorPlugins => self.executor_plugins,
                 SyncCategory::CloudSkills => self.cloud_skills,
                 SyncCategory::CloudPlugins => self.cloud_plugins,
-                SyncCategory::ModelCatalog => self.model_catalog,
+                SyncCategory::ModelCatalog => Some(self.model_catalog.unwrap_or(true)),
                 SyncCategory::FeatureEvaluations => self.feature_evaluations,
                 SyncCategory::Telemetry => self.telemetry,
                 SyncCategory::ManagedConfiguration => self.managed_configuration,
@@ -527,10 +528,22 @@ pub fn sync_allowed(category: SyncCategory) -> bool {
 pub fn sync_category_for_request(url: &url::Url, body: Option<&[u8]>) -> Option<SyncCategory> {
     use SyncCategory::*;
     let host = url.host_str().unwrap_or_default();
-    let path = url.path();
+    let normalized_path = normalized_sync_path(url.path());
+    let path = normalized_path.as_str();
     if (host == "ab.chatgpt.com" && path.starts_with("/otlp/"))
         || path.ends_with("/codex/analytics-events/events")
-        || (host.ends_with(".sentry.io") && path.ends_with("/envelope/"))
+        || path.ends_with("/wham/analytics-events/events")
+        || (path.contains("/api/") && path.ends_with("/envelope"))
+        || [
+            "/v1/logs",
+            "/v1/traces",
+            "/v1/metrics",
+            "/opentelemetry.proto.collector.logs.v1.LogsService/Export",
+            "/opentelemetry.proto.collector.trace.v1.TraceService/Export",
+            "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export",
+        ]
+        .iter()
+        .any(|suffix| path.ends_with(suffix))
     {
         return Some(Telemetry);
     }
@@ -621,6 +634,52 @@ pub fn sync_category_for_request(url: &url::Url, body: Option<&[u8]>) -> Option<
         return Some(AppsToolCatalog);
     }
     None
+}
+
+/// Background requests must identify their category even for custom destinations.
+/// `None` represents unclassified background traffic and is always rejected.
+pub fn check_background_sync(category: Option<SyncCategory>) -> Result<(), crate::HttpError> {
+    match category {
+        Some(category) if sync_allowed(category) => Ok(()),
+        Some(category) => Err(crate::HttpError::Build(format!(
+            "{category:?} synchronization disabled"
+        ))),
+        None => Err(crate::HttpError::Build(
+            "unclassified background request rejected".to_string(),
+        )),
+    }
+}
+
+// Decode percent escapes before matching and ignore trailing path separators. The
+// normalized value is used only for policy decisions, never to rewrite the request.
+fn normalized_sync_path(path: &str) -> String {
+    let mut decoded = Vec::with_capacity(path.len());
+    let mut bytes = path.as_bytes().iter().copied().peekable();
+    while let Some(byte) = bytes.next() {
+        if byte == b'%' {
+            let mut probe = bytes.clone();
+            if let (Some(a), Some(b)) = (probe.next(), probe.next())
+                && let (Some(a), Some(b)) = ((a as char).to_digit(16), (b as char).to_digit(16))
+            {
+                decoded.push((a * 16 + b) as u8);
+                bytes = probe;
+                continue;
+            }
+        }
+        decoded.push(byte);
+    }
+    let decoded = String::from_utf8_lossy(&decoded);
+    let mut segments = Vec::new();
+    for segment in decoded.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop();
+            }
+            segment => segments.push(segment),
+        }
+    }
+    format!("/{}", segments.join("/"))
 }
 
 pub(crate) fn check_sync_request(request: &reqwest::Request) -> Result<(), crate::HttpError> {

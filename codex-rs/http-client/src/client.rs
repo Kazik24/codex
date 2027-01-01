@@ -37,6 +37,9 @@ pub(crate) struct TransportClient {
     pub(crate) inner: reqwest::Client,
     pub(crate) request_logging: RequestLogging,
     default_headers: Arc<HeaderMap>,
+    controlled_redirects: bool,
+    follow_redirects: bool,
+    redirect_observed: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl std::fmt::Debug for TransportClient {
@@ -49,12 +52,18 @@ impl std::fmt::Debug for TransportClient {
 }
 
 impl HttpClient {
+    /// Imports an opaque transport. Restricted sync policies reject requests
+    /// through it because its redirect settings cannot be inspected. Prefer
+    /// `HttpClientBuilder` for production traffic.
     pub fn new(inner: reqwest::Client) -> Self {
         Self {
             backend: HttpClientBackend::Direct(TransportClient {
                 inner,
                 request_logging: RequestLogging::Enabled,
                 default_headers: Arc::new(HeaderMap::new()),
+                controlled_redirects: false,
+                follow_redirects: false,
+                redirect_observed: None,
             }),
         }
     }
@@ -79,13 +88,14 @@ impl HttpClient {
         inner: reqwest::Client,
         request_logging: RequestLogging,
         default_headers: HeaderMap,
+        follow_redirects: bool,
+        redirect_observed: Option<Arc<std::sync::atomic::AtomicBool>>,
     ) -> Self {
         Self {
-            backend: HttpClientBackend::Direct(TransportClient::new(
-                inner,
-                request_logging,
-                default_headers,
-            )),
+            backend: HttpClientBackend::Direct(
+                TransportClient::new(inner, request_logging, default_headers)
+                    .with_redirect_policy(follow_redirects, redirect_observed),
+            ),
         }
     }
 
@@ -144,6 +154,100 @@ impl TransportClient {
             inner,
             request_logging,
             default_headers: Arc::new(default_headers),
+            controlled_redirects: true,
+            follow_redirects: false,
+            redirect_observed: None,
+        }
+    }
+
+    pub(crate) fn with_redirect_policy(
+        mut self,
+        follow: bool,
+        observed: Option<Arc<std::sync::atomic::AtomicBool>>,
+    ) -> Self {
+        self.follow_redirects = follow;
+        self.redirect_observed = observed;
+        self
+    }
+
+    /// Direct clients use the same hop checks as routed clients. Imported opaque
+    /// reqwest clients cannot prove their redirect policy and fail closed when
+    /// synchronization is restricted or the request is background traffic.
+    pub(crate) async fn execute_sync_checked(
+        &self,
+        mut request: reqwest::Request,
+        background: Option<Option<crate::SyncCategory>>,
+    ) -> Result<reqwest::Response, HttpError> {
+        use crate::route_aware_redirect::*;
+        if !self.controlled_redirects
+            && (background.is_some()
+                || crate::SyncCategory::ALL
+                    .iter()
+                    .any(|category| !crate::sync_allowed(*category)))
+        {
+            return Err(HttpError::Build(
+                "opaque HTTP transport cannot enforce sync redirect policy; use HttpClientBuilder"
+                    .to_string(),
+            ));
+        }
+        // Apply defaults once so removed cross-origin credentials are not reintroduced.
+        apply_default_headers(request.headers_mut(), &self.default_headers);
+        request.headers_mut().extend(trace_headers());
+        let deadline = request
+            .timeout()
+            .map(|timeout| tokio::time::Instant::now() + *timeout);
+        let mut redirects = 0;
+        loop {
+            if let Some(category) = background {
+                crate::sync_policy::check_background_sync(category)?;
+            }
+            crate::sync_policy::check_sync_request(&request)?;
+            let previous = request.url().clone();
+            let method = request.method().clone();
+            let headers = request.headers().clone();
+            let version = request.version();
+            let timeout = request.timeout().copied();
+            let replay = request.try_clone();
+            let send = self.inner.execute(request);
+            let response = match deadline {
+                Some(deadline) => tokio::time::timeout_at(deadline, send)
+                    .await
+                    .map_err(|_| HttpError::Timeout)??,
+                None => send.await?,
+            };
+            self.log_response(&method, previous.as_str(), &response);
+            if !self.follow_redirects || !is_redirect(response.status()) {
+                return Ok(response);
+            }
+            let Some(next_url) = redirect_url(&response) else {
+                return Ok(response);
+            };
+            if !matches!(next_url.scheme(), "http" | "https") {
+                return Err(HttpError::UnsupportedRedirectScheme(
+                    next_url.scheme().to_string(),
+                ));
+            }
+            let Some(mut next) = redirect_request(
+                response.status(),
+                method,
+                headers,
+                version,
+                timeout,
+                replay,
+                next_url.clone(),
+            ) else {
+                return Ok(response);
+            };
+            redirects += 1;
+            if redirects > MAX_REDIRECTS {
+                return Err(HttpError::Build("too many HTTP redirects".to_string()));
+            }
+            if let Some(observed) = &self.redirect_observed {
+                observed.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            remove_sensitive_headers(next.headers_mut(), &previous, &next_url, false);
+            insert_referer(next.headers_mut(), &previous, &next_url);
+            request = next;
         }
     }
 

@@ -47,6 +47,7 @@ pub(super) fn envelope_request(
     let sentry_auth = dsn.to_auth(Some(sentry_options.user_agent.as_ref()));
     let request = client_pool
         .post(dsn.envelope_api_url().as_str())
+        .background(Some(codex_http_client::SyncCategory::Telemetry))
         .header("X-Sentry-Auth", sentry_auth.to_string());
     // Persisted parts retain their encoding. Gzip's magic bytes cannot begin
     // an uncompressed envelope, which starts with a JSON header.

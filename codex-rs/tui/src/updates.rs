@@ -90,6 +90,7 @@ async fn check_for_update(
         Some(UpdateAction::BrewUpgrade) => {
             let HomebrewCaskInfo { version } = client_pool
                 .get(HOMEBREW_CASK_API_URL)
+                .background(Some(codex_http_client::SyncCategory::ReleaseChecks))
                 .headers(default_headers())
                 .send()
                 .await?
@@ -105,6 +106,7 @@ async fn check_for_update(
             let latest_version = fetch_latest_github_release_version(&client_pool).await?;
             let package_info = client_pool
                 .get(npm_registry::PACKAGE_URL)
+                .background(Some(codex_http_client::SyncCategory::ReleaseChecks))
                 .headers(default_headers())
                 .send()
                 .await?
@@ -142,6 +144,7 @@ async fn fetch_latest_github_release_version(
         tag_name: latest_tag_name,
     } = client_pool
         .get(LATEST_RELEASE_URL)
+        .background(Some(codex_http_client::SyncCategory::ReleaseChecks))
         .headers(default_headers())
         .send()
         .await?

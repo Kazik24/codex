@@ -1164,9 +1164,15 @@ pub async fn fetch_recommended_plugins(
         .map_err(RemotePluginCatalogError::InvalidBaseUrl)?;
     url.query_pairs_mut().append_pair("scope", "GLOBAL");
     let url = url.to_string();
-    let request = authenticated_request(config, Method::GET, &url, auth)
-        .await?
-        .timeout(RECOMMENDED_PLUGINS_TIMEOUT);
+    let request = authenticated_background_request(
+        config,
+        Method::GET,
+        &url,
+        auth,
+        codex_http_client::SyncCategory::PluginRecommendations,
+    )
+    .await?
+    .timeout(RECOMMENDED_PLUGINS_TIMEOUT);
     let response: RecommendedPluginsResponse = send_and_decode(request, &url).await?;
     Ok(recommended_plugins_mode(response))
 }
@@ -1537,7 +1543,14 @@ pub async fn fetch_remote_plugin_skill_detail(
     }
 
     let url = remote_plugin_skill_detail_url(config, plugin_id, skill_name)?;
-    let request = authenticated_request(config, Method::GET, &url, auth).await?;
+    let request = authenticated_background_request(
+        config,
+        Method::GET,
+        &url,
+        auth,
+        codex_http_client::SyncCategory::PluginDirectory,
+    )
+    .await?;
     let response: RemotePluginSkillDetailResponse = send_and_decode(request, &url).await?;
     if response.plugin_id != plugin_id {
         return Err(RemotePluginCatalogError::UnexpectedPluginId {
@@ -1744,7 +1757,14 @@ async fn install_remote_plugin_inner(
     url.query_pairs_mut()
         .append_pair("includeAppsNeedingAuth", "true");
     let url = url.to_string();
-    let request = authenticated_request(config, Method::POST, &url, auth).await?;
+    let request = authenticated_background_request(
+        config,
+        Method::POST,
+        &url,
+        auth,
+        codex_http_client::SyncCategory::InstalledPluginMetadata,
+    )
+    .await?;
     let request = if let Some(install_attempt_id) = install_attempt_id {
         request.json(&RemotePluginInstallRequest { install_attempt_id })
     } else {
@@ -1837,7 +1857,14 @@ pub async fn uninstall_remote_plugin(
 
     let base_url = config.chatgpt_base_url.trim_end_matches('/');
     let url = format!("{base_url}/ps/plugins/{remote_plugin_id}/uninstall");
-    let request = authenticated_request(config, Method::POST, &url, auth).await?;
+    let request = authenticated_background_request(
+        config,
+        Method::POST,
+        &url,
+        auth,
+        codex_http_client::SyncCategory::InstalledPluginMetadata,
+    )
+    .await?;
     let response: RemotePluginMutationResponse = send_and_decode(request, &url).await?;
     if response.id != remote_plugin_id {
         return Err(RemotePluginCatalogError::UnexpectedPluginId {
@@ -2345,7 +2372,14 @@ async fn get_remote_plugin_list_page(
         url.query_pairs_mut().append_pair("pageToken", page_token);
     }
     let url = url.to_string();
-    let request = authenticated_request(config, Method::GET, &url, auth).await?;
+    let request = authenticated_background_request(
+        config,
+        Method::GET,
+        &url,
+        auth,
+        codex_http_client::SyncCategory::PluginDirectory,
+    )
+    .await?;
     send_and_decode(request, &url).await
 }
 
@@ -2363,7 +2397,14 @@ async fn get_remote_shared_workspace_plugins_page(
         url.query_pairs_mut().append_pair("pageToken", page_token);
     }
     let url = url.to_string();
-    let request = authenticated_request(config, Method::GET, &url, auth).await?;
+    let request = authenticated_background_request(
+        config,
+        Method::GET,
+        &url,
+        auth,
+        codex_http_client::SyncCategory::PluginDirectory,
+    )
+    .await?;
     send_and_decode(request, &url).await
 }
 
@@ -2396,7 +2437,14 @@ async fn get_remote_plugin_installed_page(
         url.query_pairs_mut().append_pair("pageToken", page_token);
     }
     let url = url.to_string();
-    let request = authenticated_request(config, Method::GET, &url, auth).await?;
+    let request = authenticated_background_request(
+        config,
+        Method::GET,
+        &url,
+        auth,
+        codex_http_client::SyncCategory::InstalledPluginMetadata,
+    )
+    .await?;
     send_and_decode(request, &url).await
 }
 
@@ -2431,9 +2479,15 @@ async fn fetch_plugin_detail_with_timeout(
             .append_pair("includeDownloadUrls", "true");
     }
     let url = url.to_string();
-    let request = authenticated_request(config, Method::GET, &url, auth)
-        .await?
-        .timeout(timeout);
+    let request = authenticated_background_request(
+        config,
+        Method::GET,
+        &url,
+        auth,
+        codex_http_client::SyncCategory::PluginDirectory,
+    )
+    .await?
+    .timeout(timeout);
     send_and_decode(request, &url).await
 }
 
@@ -2466,6 +2520,18 @@ fn ensure_chatgpt_auth(auth: Option<&CodexAuth>) -> Result<&CodexAuth, RemotePlu
         return Err(RemotePluginCatalogError::UnsupportedAuthMode);
     }
     Ok(auth)
+}
+
+async fn authenticated_background_request(
+    config: &RemotePluginServiceConfig,
+    method: Method,
+    url: &str,
+    auth: &CodexAuth,
+    category: codex_http_client::SyncCategory,
+) -> Result<RequestBuilder, RemotePluginCatalogError> {
+    Ok(authenticated_request(config, method, url, auth)
+        .await?
+        .background(Some(category)))
 }
 
 async fn authenticated_request(

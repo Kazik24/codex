@@ -16,7 +16,7 @@ The controls are documented in [FROZEN-SYNC.md](FROZEN-SYNC.md).
 | `executor_plugins` | Compatibility setting: the newer executor plugin reconciliation subsystem is absent from 0.169.0. No newer reconciliation implementation is imported. |
 | `cloud_skills` | [Skill catalog refresh, availability and cloud reads](../codex-rs/ext/skills/src/state.rs); no live discovery or current cloud resource cache fallback when disabled. |
 | `cloud_plugins` | [Cloud plugin catalog refresh](../codex-rs/ext/mcp/src/cloud_plugin.rs); account-specific historical catalogs are unavailable. |
-| `model_catalog` | [Catalog configuration](../codex-rs/core/src/config/mod.rs); frozen mode loads the verified historical model catalog. |
+| `model_catalog` | Defaults to enabled independently of `sync.enabled`, allowing discovery of new models. Explicit `model_catalog = false` or `force_disable = true` makes [catalog configuration](../codex-rs/core/src/config/mod.rs) load the verified historical model catalog. |
 | `feature_evaluations` | Compatibility setting: the newer Statsig feature-evaluation runtime is absent from 0.169.0. Statsig metrics export uses `telemetry`. |
 | `telemetry` | Analytics queues and authenticated sends, all built-in/custom OTEL log/trace/metric exporters, and feedback event/attachment uploads are disabled. OTEL SDK exports are gated independently of shared HTTP transport. Explicit category exceptions and `force_disable` retain normal precedence. |
 | `managed_configuration` | [Managed auth setup and bundle loads](../codex-rs/cloud-config/src/bundle_loader.rs), plus [managed service requests](../codex-rs/cloud-config/src/service.rs); eligible accounts fail closed if historical policy is unavailable. |
@@ -40,8 +40,16 @@ publishes user-file and CLI settings before awaiting remote configuration.
 Project and remote configuration cannot grant synchronization permission.
 
 Shared HTTP guards reject recognized disabled endpoints before connecting,
-including pooled requests and redirects. Feature gates also cover acquisition
-through Git and npm, which do not pass through the HTTP client.
+including direct and pooled requests and every redirect hop. Analytics matching
+covers both `/codex/analytics-events/events` and `/wham/analytics-events/events`;
+standard OTLP export paths and Sentry envelope paths are recognized independently
+of the collector hostname. Paths are normalized for policy matching.
+Categorized background requests also enforce their declared category for custom
+URLs, and marked background traffic without a category is rejected. Opaque
+imported HTTP clients fail closed under restricted sync policies because their
+redirect settings cannot be verified. Feature gates also cover acquisition
+through Git and npm, which do not pass through the HTTP client. Ordinary tools
+and separate application processes remain outside this boundary.
 
 When any category is frozen, the local TUI avoids automatic managed-daemon
 selection and uses its embedded backend. This prevents a cached upstream daemon

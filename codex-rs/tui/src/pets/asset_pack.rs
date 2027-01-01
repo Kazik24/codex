@@ -125,6 +125,7 @@ async fn download_bytes_with_limit(
     validate_download_url(url)?;
     let mut response = http_client
         .get(url)
+        .background(Some(codex_http_client::SyncCategory::PetAssets))
         .timeout(PET_DOWNLOAD_TIMEOUT)
         .send()
         .await

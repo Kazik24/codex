@@ -584,11 +584,6 @@ impl RouteAwareClientPool {
 
     fn follows_redirects_manually(&self) -> bool {
         self.client_builder.follows_redirects()
-            && (self.http_client_factory.outbound_proxy_policy()
-                == OutboundProxyPolicy::RespectSystemProxy
-                || self.http_client_factory.network_policy().is_managed()
-                || self.http_client_factory.protects_sensitive_headers()
-                || self.rustls_clients.is_some())
     }
 
     fn client_builder_for_route(&self) -> HttpClientBuilder {

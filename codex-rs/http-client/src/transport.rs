@@ -47,6 +47,7 @@ pub trait HttpTransport: Send + Sync {
 #[derive(Clone, Debug)]
 pub struct ReqwestTransport {
     client: TransportClient,
+    background: Option<Option<crate::SyncCategory>>,
 }
 
 #[derive(Clone, Debug)]
@@ -63,6 +64,7 @@ impl ReqwestTransport {
     pub fn from_http_client(client: HttpClient) -> Self {
         Self {
             client: TransportClient::Fixed(client),
+            background: None,
         }
     }
 
@@ -70,10 +72,20 @@ impl ReqwestTransport {
     pub fn from_route_aware_client_pool(client: RouteAwareClientPool) -> Self {
         Self {
             client: TransportClient::RouteAware(Box::new(client)),
+            background: None,
         }
     }
 
+    /// Marks all requests, including retries, as categorized background traffic.
+    pub fn background(mut self, category: Option<crate::SyncCategory>) -> Self {
+        self.background = Some(category);
+        self
+    }
+
     async fn send(&self, req: Request) -> Result<HttpResponse, TransportError> {
+        if let Some(category) = self.background {
+            crate::sync_policy::check_background_sync(category).map_err(Self::map_error)?;
+        }
         let prepared = req.prepare_body_for_send().map_err(TransportError::Build)?;
 
         let Request {
@@ -89,6 +101,7 @@ impl ReqwestTransport {
         let method = Method::from_bytes(method.as_str().as_bytes()).unwrap_or(Method::GET);
         let mut request =
             RequestDraft::new(method, url).map_err(|error| Self::map_error(error.into()))?;
+        request.background = self.background;
         request.extend_headers(prepared.headers);
         *request.request.timeout_mut() = timeout;
         *request.request.body_mut() = prepared.body.map(Into::into);
@@ -101,11 +114,12 @@ impl ReqwestTransport {
                     .await
                     .map_err(Self::map_route_aware_error),
                 HttpClientBackend::Direct(client) => {
+                    let background = request.background;
                     let request = request
                         .build(client)
                         .map_err(|error| Self::map_error(error.into()))?;
                     client
-                        .execute(request)
+                        .execute_sync_checked(request, background)
                         .await
                         .map(HttpResponse::from)
                         .map_err(|error| Self::map_error(error.into()))

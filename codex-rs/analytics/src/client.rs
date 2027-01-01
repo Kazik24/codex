@@ -1231,6 +1231,7 @@ async fn send_track_events_request(
     };
     let mut request = client
         .post(&url)
+        .background(Some(codex_http_client::SyncCategory::Telemetry))
         .timeout(ANALYTICS_EVENTS_TIMEOUT)
         .headers(headers)
         .header("Content-Type", "application/json")

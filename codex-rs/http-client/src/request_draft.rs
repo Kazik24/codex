@@ -20,6 +20,8 @@ use crate::client::TransportClient;
 pub(crate) struct RequestDraft {
     pub(crate) request: reqwest::Request,
     pub(crate) headers: Vec<HeaderUpdate>,
+    /// Outer None is operational traffic; Some(None) is unclassified background traffic.
+    pub(crate) background: Option<Option<crate::SyncCategory>>,
 }
 
 pub(crate) enum HeaderUpdate {
@@ -30,7 +32,11 @@ pub(crate) enum HeaderUpdate {
 impl From<reqwest::Request> for RequestDraft {
     fn from(mut request: reqwest::Request) -> Self {
         let headers = vec![HeaderUpdate::Replace(std::mem::take(request.headers_mut()))];
-        Self { request, headers }
+        Self {
+            request,
+            headers,
+            background: None,
+        }
     }
 }
 

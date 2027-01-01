@@ -3,7 +3,7 @@ use super::RemotePluginListResponse;
 use super::RemotePluginScope;
 use super::RemotePluginServiceConfig;
 use super::RemotePluginSummary;
-use super::authenticated_request;
+use super::authenticated_background_request;
 use super::build_remote_plugin_summary;
 use super::ensure_chatgpt_auth;
 use super::send_and_decode;
@@ -60,7 +60,14 @@ pub async fn search_remote_plugins(
     }
 
     let url = url.to_string();
-    let request = authenticated_request(config, Method::GET, &url, auth).await?;
+    let request = authenticated_background_request(
+        config,
+        Method::GET,
+        &url,
+        auth,
+        codex_http_client::SyncCategory::PluginDirectory,
+    )
+    .await?;
     let response: RemotePluginListResponse = send_and_decode(request, &url_for_error)
         .await
         .map_err(|error| match error {

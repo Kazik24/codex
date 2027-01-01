@@ -120,6 +120,10 @@ fn run_git(args: &[&str], cwd: Option<&Path>) -> Result<(), MarketplaceAddError>
         command.current_dir(cwd);
     }
 
+    codex_http_client::sync_policy::check_background_sync(Some(
+        codex_http_client::SyncCategory::MarketplaceUpdates,
+    ))
+    .map_err(|error| MarketplaceAddError::InvalidRequest(error.to_string()))?;
     let output = command.output().map_err(|err| {
         MarketplaceAddError::Internal(format!("failed to run git {}: {err}", args.join(" ")))
     })?;

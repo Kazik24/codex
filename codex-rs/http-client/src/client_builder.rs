@@ -8,7 +8,6 @@
 use http::HeaderMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use codex_utils_rustls_provider::ensure_rustls_crypto_provider;
@@ -208,6 +207,8 @@ impl HttpClientBuilder {
             .into_client());
         }
         self.chatgpt_cookie_store = http_client_factory.chatgpt_cookie_store();
+        let follow_redirects = self.follow_redirects;
+        let redirect_observed = self.redirect_observed.clone();
         let (builder, request_logging, default_headers) = self.into_reqwest_parts();
         let inner =
             crate::outbound_proxy::build_reqwest_client_for_route(builder, route_class, &route)?;
@@ -215,6 +216,8 @@ impl HttpClientBuilder {
             inner,
             request_logging,
             default_headers,
+            follow_redirects,
+            redirect_observed,
         ))
     }
 
@@ -324,9 +327,18 @@ impl HttpClientBuilder {
         proxy_routing: ProxyRouting,
     ) -> Result<HttpClient, BuildCustomCaTransportError> {
         let request_logging = self.request_logging;
+        let follow_redirects = self.follow_redirects;
+        let redirect_observed = self.redirect_observed.clone();
         let default_headers = self.default_headers.take().unwrap_or_default();
-        build_reqwest_client_with_custom_ca(self.reqwest_builder(proxy_routing))
-            .map(|inner| HttpClient::from_parts(inner, request_logging, default_headers))
+        build_reqwest_client_with_custom_ca(self.reqwest_builder(proxy_routing)).map(|inner| {
+            HttpClient::from_parts(
+                inner,
+                request_logging,
+                default_headers,
+                follow_redirects,
+                redirect_observed,
+            )
+        })
     }
 
     pub(crate) fn build_with_custom_ca_fallback(
@@ -345,6 +357,8 @@ impl HttpClientBuilder {
             -> Result<reqwest::Client, BuildCustomCaTransportError>,
     ) -> TransportClient {
         let request_logging = self.request_logging;
+        let follow_redirects = self.follow_redirects;
+        let redirect_observed = self.redirect_observed.clone();
         let default_headers = self.default_headers.take().unwrap_or_default();
         let inner = match build_with_custom_ca(self.clone().reqwest_builder(proxy_routing)) {
             Ok(inner) => inner,
@@ -363,11 +377,15 @@ impl HttpClientBuilder {
                             error = %fallback_error,
                             "failed to build fallback HTTP client"
                         );
-                        reqwest::Client::new()
+                        HttpClientBuilder::new()
+                            .reqwest_builder(proxy_routing)
+                            .build()
+                            .expect("failed to build policy-aware fallback HTTP client")
                     })
             }
         };
         TransportClient::new(inner, request_logging, default_headers)
+            .with_redirect_policy(follow_redirects, redirect_observed)
     }
 
     fn into_reqwest_parts(mut self) -> (reqwest::ClientBuilder, RequestLogging, HeaderMap) {
@@ -412,14 +430,9 @@ impl HttpClientBuilder {
         if let Some(identity) = self.tls.client_identity {
             builder = builder.identity(identity.reqwest).https_only(true);
         }
-        if !self.follow_redirects {
-            builder = builder.redirect(reqwest::redirect::Policy::none());
-        } else if let Some(redirect_observed) = self.redirect_observed {
-            builder = builder.redirect(reqwest::redirect::Policy::custom(move |attempt| {
-                redirect_observed.store(/*val*/ true, Ordering::Relaxed);
-                reqwest::redirect::Policy::default().redirect(attempt)
-            }));
-        }
+        // Redirects are followed by Codex so both explicit categories and URL
+        // policy are checked before every connection, including direct clients.
+        builder = builder.redirect(reqwest::redirect::Policy::none());
         if let Some(connect_timeout) = self.connect_timeout {
             builder = builder.connect_timeout(connect_timeout);
         }

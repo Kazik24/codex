@@ -323,6 +323,9 @@ async fn download_remote_plugin_bundle_with_limit(
 ) -> Result<Vec<u8>, RemotePluginBundleInstallError> {
     let response = config
         .http_request(Method::GET, bundle_download_url)
+        .background(Some(
+            codex_http_client::SyncCategory::InstalledPluginBundles,
+        ))
         .timeout(REMOTE_PLUGIN_BUNDLE_DOWNLOAD_TIMEOUT)
         .send()
         .await

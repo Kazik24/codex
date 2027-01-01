@@ -275,6 +275,16 @@ fn run_git_command_with_timeout(
     context: &str,
     timeout: Duration,
 ) -> Result<Output, String> {
+    // Local inspection remains available; network acquisition is categorized.
+    if command
+        .get_args()
+        .any(|arg| matches!(arg.to_str(), Some("clone" | "fetch" | "ls-remote" | "pull")))
+    {
+        codex_http_client::sync_policy::check_background_sync(Some(
+            codex_http_client::SyncCategory::MarketplaceUpdates,
+        ))
+        .map_err(|error| error.to_string())?;
+    }
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

@@ -82,6 +82,7 @@ impl RouteAwareClientPool {
         F: Fn(String) -> Fut,
         Fut: Future<Output = io::Result<OutboundProxyRoute>>,
     {
+        let background = draft.background;
         let mut request = draft.request;
         let mut draft_headers = Some(draft.headers);
         let request_method = request.method().clone();
@@ -94,6 +95,9 @@ impl RouteAwareClientPool {
         let mut redirects = 0;
         let mut previous_route = None;
         loop {
+            if let Some(category) = background {
+                crate::sync_policy::check_background_sync(category)?;
+            }
             crate::sync_policy::check_sync_request(&request)?;
             let current_url = request.url().clone();
             let permit = self
@@ -106,7 +110,12 @@ impl RouteAwareClientPool {
                     .await?;
                 client.request_logging = self.client_builder.request_logging;
                 if let Some(headers) = draft_headers.take() {
-                    request = RequestDraft { request, headers }.build(&client)?;
+                    request = RequestDraft {
+                        request,
+                        headers,
+                        background,
+                    }
+                    .build(&client)?;
                     request_url = request.url().to_string();
                     apply_default_headers(request.headers_mut(), &self.default_headers);
                 }

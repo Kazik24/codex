@@ -102,6 +102,10 @@ fn pack_npm_package(
     }
     command.arg("--").arg(package_spec);
 
+    codex_http_client::sync_policy::check_background_sync(Some(
+        codex_http_client::SyncCategory::InstalledPluginBundles,
+    ))
+    .map_err(|error| error.to_string())?;
     let output = command
         .output()
         .map_err(|err| format!("failed to run npm pack: {err}"))?;

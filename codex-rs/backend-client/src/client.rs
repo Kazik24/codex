@@ -466,9 +466,11 @@ impl Client {
     async fn exec_bootstrap_get(
         &self,
         url: &str,
+        category: codex_http_client::SyncCategory,
     ) -> std::result::Result<(String, String), RequestError> {
         let request = self
             .request(Method::GET, url)
+            .background(Some(category))
             .headers(self.headers().await?);
         if !self.http.allows_system_proxy_fallback() {
             return self.exec_request_detailed(request, "GET", url).await;
@@ -496,7 +498,10 @@ impl Client {
             .http
             .clone()
             .with_outbound_proxy_policy(OutboundProxyPolicy::RespectSystemProxy);
-        let request = http.get(url).headers(self.headers().await?);
+        let request = http
+            .get(url)
+            .background(Some(category))
+            .headers(self.headers().await?);
         self.exec_request_detailed(request, "GET", url).await
     }
 
@@ -529,7 +534,9 @@ impl Client {
             PathStyle::CodexApi => format!("{}/api/codex/accounts/check", self.base_url),
             PathStyle::ChatGptApi => format!("{}/wham/accounts/check", self.base_url),
         };
-        let (body, _) = self.exec_bootstrap_get(&url).await?;
+        let (body, _) = self
+            .exec_bootstrap_get(&url, codex_http_client::SyncCategory::WorkspaceRouting)
+            .await?;
         serde_json::from_str(&body)
             .map_err(|_| RequestError::Other(anyhow::anyhow!("Invalid accounts response.")))
     }
@@ -663,7 +670,9 @@ impl Client {
         &self,
     ) -> std::result::Result<ConfigBundleResponse, RequestError> {
         let url = self.config_bundle_url();
-        let (body, ct) = self.exec_bootstrap_get(&url).await?;
+        let (body, ct) = self
+            .exec_bootstrap_get(&url, codex_http_client::SyncCategory::ManagedConfiguration)
+            .await?;
         self.decode_json::<ConfigBundleResponse>(&url, &ct, &body)
             .map_err(RequestError::from)
     }

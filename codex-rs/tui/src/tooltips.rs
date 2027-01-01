@@ -262,6 +262,7 @@ pub(crate) mod announcement {
         let client = RouteAwareClientPool::new(http_client_factory, ClientRouteClass::Other);
         let response = client
             .get(ANNOUNCEMENT_TIP_URL)
+            .background(Some(codex_http_client::SyncCategory::Announcements))
             .timeout(Duration::from_millis(2000))
             .send()
             .await

@@ -5043,6 +5043,7 @@
           "type": "boolean"
         },
         "model_catalog": {
+          "description": "Defaults to true independently of `enabled`; explicit settings and `force_disable` still apply.",
           "type": "boolean"
         },
         "pet_assets": {

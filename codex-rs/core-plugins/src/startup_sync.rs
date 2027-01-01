@@ -694,6 +694,16 @@ fn run_git_command_with_timeout(
     context: &str,
     timeout: Duration,
 ) -> Result<Output, String> {
+    // Local inspection remains available; network acquisition is categorized.
+    if command
+        .get_args()
+        .any(|arg| matches!(arg.to_str(), Some("clone" | "fetch" | "ls-remote" | "pull")))
+    {
+        codex_http_client::sync_policy::check_background_sync(Some(
+            codex_http_client::SyncCategory::CuratedPlugins,
+        ))
+        .map_err(|error| error.to_string())?;
+    }
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -1029,6 +1039,7 @@ fn github_request(http_clients: &StartupSyncHttpClient, url: &str) -> RequestBui
 fn startup_sync_request(http_clients: &StartupSyncHttpClient, url: &str) -> RequestBuilder {
     http_clients
         .request(Method::GET, url)
+        .background(Some(codex_http_client::SyncCategory::CuratedPlugins))
         .headers(default_headers())
 }
 

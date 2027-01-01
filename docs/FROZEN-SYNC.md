@@ -6,7 +6,7 @@ application subsystems.
 
 The fork supports device-scoped `[sync]` controls and a vendored historical
 snapshot stored alongside the fork at `../resources/frozen/2026-12-17`.
-Synchronization is enabled by default, preserving normal behavior until the user opts out. Workspace routing defaults to true independently of `enabled`; an explicit `workspace_routing = false` disables it, and `force_disable = true` overrides it. `enabled` supplies the default for other unspecified categories. Explicit category
+Synchronization is enabled by default, preserving normal behavior until the user opts out. Model catalog sync and workspace routing default to true independently of `enabled`; explicit `model_catalog = false` or `workspace_routing = false` disables the respective category, and `force_disable = true` overrides both. `enabled` supplies the default for other unspecified categories. Explicit category
 settings override that default; `force_disable = true` disables every category.
 
 ```toml
@@ -15,7 +15,7 @@ enabled = false
 snapshot = "resources/frozen/2026-12-17"
 ```
 
-This freezes remotely updated content and disables telemetry exports, while authentication and inference remain available. Restart
+This freezes other remotely updated content and disables telemetry exports. Model discovery, workspace routing, authentication and inference remain available. Set `model_catalog = false` to use the frozen/local model catalog. Restart
 Codex and any serving daemon after changing these settings. A previously started
 process or a different installed executable does not acquire these changes merely
 because this source tree was edited.
@@ -54,7 +54,7 @@ announcements = false
 pet_assets = false
 ```
 
-The effective rule is `!force_disable && category.unwrap_or(enabled)`. These are device/process controls,
+The effective rule is `!force_disable && category.unwrap_or(enabled)`, except model catalog sync and workspace routing use `true` as their independent default. These are device/process controls,
 read from the device's `config.toml` before remote configuration is awaited.
 CLI `-c sync.enabled=false` and other `sync.*` overrides are applied by the config
 loader. Project configuration and remotely delivered configuration cannot grant
@@ -93,7 +93,7 @@ caches were copied into the snapshot.
 
 | Category | Behavior when disabled |
 | --- | --- |
-| Model catalog | Read and validate historical `models.json`; use the static model manager, including its instructions and tool wording |
+| Model catalog | Enabled by default even when `enabled = false`, so model discovery can find newly released models. Explicit `model_catalog = false` or `force_disable = true` uses the verified historical `models.json` and static model manager, including its instructions and tool wording. |
 | Curated plugins | Read the historical repository; do not fetch Git/GitHub/export updates |
 | Installed plugin bundles | Resolve configured curated plugin names to verified historical bundle roots; other marketplaces require their own snapshot entries and cannot use newer caches |
 | Installed-plugin metadata | Do not reconcile current account inventory or let current remote enablement override local configuration |
@@ -138,10 +138,37 @@ executor reconciliation, Cloud discovery, announcements and update checks.
 Additional gates cover explicit plugin mutations, Git/npm acquisition, bundle downloads, managed
 configuration fetches and MCP catalog negotiation.
 
-The shared HTTP request layer additionally rejects recognized disabled sync
-endpoints before connecting, including pooled requests and pooled redirects.
-This is a defense behind the feature gates, not a generic network sandbox or a
-promise to intercept arbitrary network activity by external plugin scripts.
+The shared HTTP request layer rejects recognized disabled sync endpoints before
+connecting. It recognizes both `/codex/analytics-events/events` and
+`/wham/analytics-events/events`, standard OTLP HTTP/gRPC export paths, and Sentry
+`/api/.../envelope` paths, including custom collector hosts. Policy matching
+normalizes percent escapes, repeated separators, dot segments, and trailing
+slashes without rewriting the URL sent to the server.
+
+Background HTTP requests declare their category with
+`RequestBuilder::background(Some(category))` or
+`ReqwestTransport::background(Some(category))`. A marked background request with
+no category is rejected even when synchronization is enabled. Explicit categories
+protect custom catalog and artifact URLs independently of URL patterns; endpoint
+rules remain an additional check. Catalog/configuration discovery, native
+analytics, feedback, plugin catalogs and downloads, announcements, assets and
+update checks carry categories at the shared HTTP boundary. Existing feature
+checks remain responsible for frozen fallbacks, MCP catalog operations and
+Git/npm subprocess acquisition. Git and npm categories are checked again immediately
+before spawning network acquisition commands.
+
+Codex follows HTTP redirects itself for both direct and routed clients, checking
+URL policy and the background category before every hop. Direct redirects retain
+a single request timeout budget and remove sensitive cross-origin headers.
+Opaque imported `reqwest` clients are rejected when any sync category is disabled
+or the request is marked as background, because their internal redirect policy
+cannot be verified; use `HttpClientBuilder` or `RouteAwareClientPool` instead.
+
+Unmarked operational traffic, including authentication, inference and usage
+queries, remains allowed unless its destination matches a disabled category.
+New background callers must use the categorized API; the HTTP layer cannot infer
+intent from an arbitrary unknown URL. These controls are not a network sandbox
+for ordinary tools, separate Desktop/extension processes or external scripts.
 
 Snapshot readers reject missing/unlisted content, unsupported manifest versions,
 path traversal, symlinks and hash mismatches. Selected plugin directories are
@@ -219,11 +246,11 @@ accepts `CODEX_FROZEN_RESOURCES` as the extracted `frozen` directory.
 ```toml
 [sync]
 enabled = false
-model_catalog = true
+model_catalog = true # optional: defaults to true independently of enabled
 force_disable = false
 ```
 
-This enables model discovery and the default workspace routing. Other omitted categories inherit `enabled` (which
+Model discovery and workspace routing remain enabled even if their settings are omitted. Other omitted categories inherit `enabled` (which
 itself defaults to true). Explicit false settings disable individual categories.
 `force_disable = true` overrides all exceptions and defaults to false. The same
 settings are accepted as `-c sync.enabled=false -c sync.model_catalog=true` and
@@ -307,3 +334,14 @@ The network checks use isolated temporary Codex homes and local receivers; they
 skip when `CODEX_TEST_BINARY` is not set. Snapshot checks run without a Codex
 binary or network access. The acquisition fixture supplies only external HTTP
 responses; assertions concern the operation result and published files.
+
+The shared HTTP boundary also has one integration test in
+`codex-rs/http-client/tests/sync_egress.rs`. It observes TCP connection attempts
+for normalized endpoints, uncategorized background requests, category overrides,
+force-disable, direct/routed redirects, opaque clients, custom transport URLs,
+and permitted operational requests:
+
+```sh
+cd codex-rs
+cargo test -p codex-http-client --test sync_egress
+```

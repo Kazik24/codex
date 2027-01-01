@@ -240,8 +240,12 @@ impl OpenAiModelsEndpoint {
                 .transport_builder
                 .build(http_client_factory, request_url.clone())
                 .await?;
-            let client = ModelsClient::new(transport, api_provider, api_auth)
-                .with_telemetry(Some(request_telemetry));
+            let client = ModelsClient::new(
+                transport.background(Some(codex_http_client::SyncCategory::ModelCatalog)),
+                api_provider,
+                api_auth,
+            )
+            .with_telemetry(Some(request_telemetry));
             client
                 .list_models(
                     request_url,

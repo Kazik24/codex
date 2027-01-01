@@ -784,6 +784,7 @@ trait InstallerHttp: Send + Sync {
 impl InstallerHttp for RouteAwareClientPool {
     async fn get(&self, url: &str) -> Result<InstallerResponse> {
         let response = RouteAwareClientPool::get(self, url)
+            .background(Some(codex_http_client::SyncCategory::SoftwareUpdates))
             .send()
             .await
             .context("failed to fetch standalone Codex updater")?;

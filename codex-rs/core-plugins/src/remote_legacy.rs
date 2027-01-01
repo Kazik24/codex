@@ -143,6 +143,7 @@ pub async fn fetch_remote_featured_plugin_ids(
             .map_err(RemotePluginFetchError::AuthToken)?,
         None => config.http_request(Method::GET, &url),
     }
+    .background(Some(codex_http_client::SyncCategory::PluginRecommendations))
     .timeout(REMOTE_FEATURED_PLUGIN_FETCH_TIMEOUT);
 
     let response = request
@@ -207,6 +208,9 @@ async fn post_remote_plugin_mutation(
         .await
         .map_err(std::io::Error::other)
         .map_err(RemotePluginMutationError::AuthToken)?
+        .background(Some(
+            codex_http_client::SyncCategory::InstalledPluginMetadata,
+        ))
         .timeout(REMOTE_PLUGIN_MUTATION_TIMEOUT);
 
     let response = request

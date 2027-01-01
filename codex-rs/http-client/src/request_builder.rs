@@ -74,6 +74,15 @@ impl RequestBuilder {
         self
     }
 
+    /// Marks background traffic. An absent category fails closed before connecting.
+    /// Keep ordinary authentication, inference, and user tool requests unmarked.
+    pub fn background(self, category: Option<crate::SyncCategory>) -> Self {
+        self.map(|request| {
+            request.background = Some(category);
+            Ok(())
+        })
+    }
+
     pub fn headers(self, headers: HeaderMap) -> Self {
         self.map(|request| {
             request.extend_headers(headers);
@@ -180,12 +189,20 @@ impl RequestBuilder {
 
     pub async fn send(self) -> Result<HttpResponse, HttpError> {
         if let Ok(request) = &self.request {
+            if let Some(category) = request.background {
+                crate::sync_policy::check_background_sync(category)?;
+            }
             crate::sync_policy::check_sync_request(&request.request)?;
         }
         match self.backend {
             HttpClientBackend::Routed(pool) => pool.send(self.request?).await,
             HttpClientBackend::Direct(client) => {
-                Ok(client.execute(self.request?.build(&client)?).await?.into())
+                let draft = self.request?;
+                let background = draft.background;
+                Ok(client
+                    .execute_sync_checked(draft.build(&client)?, background)
+                    .await?
+                    .into())
             }
         }
     }
